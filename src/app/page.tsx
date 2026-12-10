@@ -56,6 +56,7 @@ function App() {
   const [phase, setPhase] = useState<Phase>("home");
   const [request, setRequest] = useState("");
   const [draft, setDraft] = useState("");
+  const [about, setAbout] = useState(false);
   const [program, setProgram] = useState("");
   const [streaming, setStreaming] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -136,7 +137,11 @@ function App() {
   );
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && home();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setAbout(false);
+      home();
+    };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [home]);
@@ -186,6 +191,9 @@ function App() {
             Online demo · the real one reads a MacBook&apos;s lid <Icon name="open_in_new" className="!text-[14px]" />
           </a>
         ) : null}
+        <button onClick={() => setAbout(true)} className="flex items-center gap-1 rounded-full bg-white px-3.5 py-1.5 text-sm font-semibold shadow-sm hover:bg-[#f0f0f3]">
+          <Icon name="info" className="!text-[18px]" /> About
+        </button>
         {phase === "answer" ? (
           <button onClick={home} className="pill-btn flex items-center gap-1 py-1.5 pl-3 pr-4 text-sm">
             <Icon name="add" className="!text-[18px]" /> New question
@@ -284,6 +292,8 @@ function App() {
         )}
       </main>
 
+      <AnimatePresence>{about ? <About onClose={() => setAbout(false)} /> : null}</AnimatePresence>
+
       {standIn ? (
         <div className="fixed inset-x-0 bottom-4 z-40 flex justify-center px-4">
           <div className="flex items-center gap-1 rounded-full bg-white p-1.5 shadow-[0_10px_30px_-10px_rgb(0_0_0/0.3)]">
@@ -300,6 +310,110 @@ function App() {
         </div>
       ) : null}
     </div>
+  );
+}
+
+function About({ onClose }: { onClose: () => void }) {
+  const steps = [
+    { icon: "swap_vert", title: "Tilt to pick", body: "Move the lid slowly and the highlighted question follows it." },
+    { icon: "check_circle", title: "Nod to ask", body: "Dip the lid about 15° and bring it back. Nod again for a new question." },
+    { icon: "zoom_in", title: "Tilt to zoom", body: "Close it for less, open it for more. The answer changes as you move." },
+  ];
+  return (
+    <motion.div
+      className="fixed inset-0 z-50 overflow-y-auto bg-[rgb(245_245_247/0.85)] p-4 backdrop-blur-xl sm:p-8"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      onClick={onClose}
+    >
+      <motion.div
+        className="mx-auto grid max-w-5xl grid-cols-1 gap-3 md:grid-cols-4"
+        initial={{ y: 24, scale: 0.98 }}
+        animate={{ y: 0, scale: 1 }}
+        exit={{ y: 16, scale: 0.98 }}
+        transition={{ type: "spring", stiffness: 300, damping: 30 }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="bento flex flex-col gap-5 p-7 sm:p-9 md:col-span-3">
+          <div className="flex items-center justify-between">
+            <span className="kicker flex items-center gap-1.5">
+              <Icon name="info" className="!text-[15px]" /> About Clamshell
+            </span>
+            <button onClick={onClose} className="grid size-9 place-items-center rounded-full bg-[#f0f0f3] hover:bg-[#e5e5ea]" aria-label="Close">
+              <Icon name="close" className="!text-[20px]" />
+            </button>
+          </div>
+          <h2 className="big text-4xl sm:text-5xl">Your MacBook&apos;s lid is the zoom.</h2>
+          <p className="max-w-2xl text-[16px] leading-relaxed text-[#424245]">
+            Ask anything and the AI writes one answer four ways: a one-line TL;DR, a brief version, the full answer, and an unhinged one. The angle of your laptop&apos;s
+            lid decides which you see, live. Closing your laptop is already how you stop dealing with something. Here it&apos;s how you get the short version.
+          </p>
+        </div>
+        <div className="bento bento-blue flex flex-col justify-between gap-4 p-6">
+          <span className="kicker flex items-center gap-1.5 !text-white/70">
+            <Icon name="layers" className="!text-[15px]" /> Four ways
+          </span>
+          <ul className="grid gap-2">
+            {[...LEVELS].reverse().map((l) => (
+              <li key={l.id} className="flex items-baseline justify-between">
+                <span className="font-bold">{l.label}</span>
+                <span className="font-mono text-xs text-white/75">{l.id === "tldr" ? `<${l.to}°` : l.id === "unhinged" ? `${l.from}°+` : `${l.from}–${l.to}°`}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        {steps.map((st) => (
+          <div key={st.title} className="bento flex flex-col gap-3 p-6 md:col-span-1">
+            <span className="grid size-10 place-items-center rounded-xl bg-[#eef4ff] text-blue">
+              <Icon name={st.icon} fill className="!text-[22px]" />
+            </span>
+            <p className="text-lg font-bold">{st.title}</p>
+            <p className="text-sm text-muted">{st.body}</p>
+          </div>
+        ))}
+        <div className="bento bento-dark flex flex-col gap-3 p-6">
+          <span className="grid size-10 place-items-center rounded-xl bg-white/10">
+            <Icon name="keyboard" className="!text-[22px]" />
+          </span>
+          <p className="text-lg font-bold">No MacBook lid?</p>
+          <p className="text-sm text-white/65">↑ and ↓ tilt a stand-in lid, Enter nods. On a phone, use the buttons at the bottom.</p>
+        </div>
+
+        <div className="bento flex flex-col gap-3 p-7 md:col-span-2">
+          <span className="kicker flex items-center gap-1.5">
+            <Icon name="memory" className="!text-[15px]" /> How it works
+          </span>
+          <p className="text-[15px] leading-relaxed text-[#424245]">
+            A small Swift program reads the MacBook&apos;s lid-angle sensor and streams it to the page. Your question goes to the model, which replies in{" "}
+            <b className="text-ink">OpenUI Lang</b>: one program holding all four versions, built from cards, grids, steps, numbers and notes, each with a Google
+            icon. OpenUI renders it as it streams in. The lid just picks which branch is on screen, so moving it is instant and never asks the model again.
+          </p>
+        </div>
+        <div className="bento flex flex-col gap-3 p-7">
+          <span className="kicker flex items-center gap-1.5">
+            <Icon name="emoji_events" className="!text-[15px]" /> Built for
+          </span>
+          <p className="text-lg font-bold leading-snug">Burn the Chat, Wildcard track</p>
+          <p className="text-sm text-muted">Made with OpenUI, Next.js and Google Material Symbols.</p>
+        </div>
+        <a
+          href="https://github.com/ShaheerSaud2004/clamshell"
+          target="_blank"
+          rel="noreferrer"
+          className="bento bento-hover flex flex-col justify-between gap-3 !bg-ink p-7 text-white"
+        >
+          <span className="kicker flex items-center gap-1.5 !text-white/60">
+            <Icon name="code" className="!text-[15px]" /> Source
+          </span>
+          <span className="flex items-center gap-1 text-lg font-bold">
+            GitHub <Icon name="arrow_outward" className="!text-[20px]" />
+          </span>
+          <span className="text-sm text-white/60">Run it on your MacBook to use your real lid.</span>
+        </a>
+      </motion.div>
+    </motion.div>
   );
 }
 
