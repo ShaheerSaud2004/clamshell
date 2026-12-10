@@ -6,16 +6,39 @@ export const maxDuration = 60;
 
 type Provider = { name: string; model: string; kind: "anthropic" | "openai"; key: string; baseURL?: string };
 
-function provider(): Provider | null {
+/** Every configured provider, cheapest first. If one fails before it says anything, the next one takes over. */
+function providers(): Provider[] {
   const env = process.env;
   const model = env.CLAMSHELL_MODEL;
-  if (env.ANTHROPIC_API_KEY) return { name: "Anthropic", kind: "anthropic", key: env.ANTHROPIC_API_KEY, model: model ?? "claude-sonnet-5-5" };
+  const list: Provider[] = [];
   if (env.THESYS_API_KEY)
-    return { name: "OpenUI Gateway", kind: "openai", key: env.THESYS_API_KEY, baseURL: "https://api.thesys.dev/v1", model: model ?? "google/gemini-3.6-flash-free" };
-  if (env.OPENAI_API_KEY) return { name: "OpenAI", kind: "openai", key: env.OPENAI_API_KEY, model: model ?? "gpt-5" };
+    list.push({ name: "OpenUI Gateway", kind: "openai", key: env.THESYS_API_KEY, baseURL: "https://api.thesys.dev/v1", model: model ?? "google/gemini-3.6-flash-free" });
   if (env.GEMINI_API_KEY)
-    return { name: "Gemini", kind: "openai", key: env.GEMINI_API_KEY, baseURL: "https://generativelanguage.googleapis.com/v1beta/openai/", model: model ?? "gemini-2.5-flash" };
-  return null;
+    list.push({ name: "Gemini", kind: "openai", key: env.GEMINI_API_KEY, baseURL: "https://generativelanguage.googleapis.com/v1beta/openai/", model: env.GEMINI_MODEL ?? "gemini-2.5-flash" });
+  if (env.GROQ_API_KEY)
+    list.push({ name: "Groq", kind: "openai", key: env.GROQ_API_KEY, baseURL: "https://api.groq.com/openai/v1", model: env.GROQ_MODEL ?? "openai/gpt-oss-120b" });
+  if (env.OPENAI_API_KEY) list.push({ name: "OpenAI", kind: "openai", key: env.OPENAI_API_KEY, model: env.OPENAI_MODEL ?? "gpt-5" });
+  if (env.ANTHROPIC_API_KEY) list.push({ name: "Anthropic", kind: "anthropic", key: env.ANTHROPIC_API_KEY, model: env.ANTHROPIC_MODEL ?? "claude-sonnet-5-5" });
+  return list;
+}
+
+async function* fromAny(list: Provider[], text: string) {
+  let last: unknown;
+  for (const p of list) {
+    let spoke = false;
+    try {
+      for await (const chunk of p.kind === "anthropic" ? fromAnthropic(p, text) : fromOpenAI(p, text)) {
+        spoke = true;
+        yield chunk;
+      }
+      return;
+    } catch (err) {
+      if (spoke) throw err;
+      console.error(`[fallback] ${p.name} failed, trying the next provider:`, (err as Error)?.message ?? err);
+      last = err;
+    }
+  }
+  throw last;
 }
 
 function friendly(err: unknown) {
@@ -76,13 +99,13 @@ function allow(ip: string): string | null {
 }
 
 export async function GET() {
-  const p = provider();
-  return Response.json({ ready: !!p, provider: p?.name ?? null });
+  const list = providers();
+  return Response.json({ ready: list.length > 0, provider: list[0]?.name ?? null, fallbacks: list.slice(1).map((p) => p.name) });
 }
 
 export async function POST(request: Request) {
-  const p = provider();
-  if (!p) return Response.json({ message: "Add THESYS_API_KEY (or another model key) to .env.local and restart." }, { status: 503 });
+  const list = providers();
+  if (!list.length) return Response.json({ message: "Add THESYS_API_KEY (or another model key) to .env.local and restart." }, { status: 503 });
   let body: { request?: unknown };
   try {
     body = await request.json();
@@ -96,7 +119,7 @@ export async function POST(request: Request) {
   const ask = typeof body.request === "string" ? body.request.slice(0, 300).trim() : "";
   if (!ask) return Response.json({ message: "Ask something first." }, { status: 400 });
   const text = userText(ask);
-  const source = p.kind === "anthropic" ? fromAnthropic(p, text) : fromOpenAI(p, text);
+  const source = fromAny(list, text);
   const enc = new TextEncoder();
   return new Response(
     new ReadableStream<Uint8Array>({
