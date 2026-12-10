@@ -31,6 +31,16 @@ function useControl(id: string | undefined, label: string, valueOf: (angle: numb
 }
 
 function Shell({ label, active, done, children }: { label: string; active: boolean; done?: string; children: React.ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  // Keep the question being answered on screen (phones stack it below the hinge drawing).
+  useEffect(() => {
+    if (!active || !box.current) return;
+    const t = setTimeout(() => {
+      const r = box.current?.getBoundingClientRect();
+      if (r && (r.top < 0 || r.bottom > window.innerHeight - 110)) box.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 250);
+    return () => clearTimeout(t);
+  }, [active]);
   if (done)
     return (
       <motion.div layout className="glass flex items-center gap-3 rounded-2xl px-4 py-3">
@@ -43,6 +53,7 @@ function Shell({ label, active, done, children }: { label: string; active: boole
     );
   return (
     <motion.div
+      ref={box}
       layout
       animate={{ opacity: active ? 1 : 0.35, scale: active ? 1 : 0.985 }}
       className={cx("rounded-[1.75rem] p-6", active ? "glass-strong" : "glass")}
