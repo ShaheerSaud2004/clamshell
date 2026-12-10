@@ -1,9 +1,8 @@
 import type { Metadata, Viewport } from "next";
-import { Mona_Sans } from "next/font/google";
+import { Inter } from "next/font/google";
 import "./globals.css";
-import "./laptop.css";
 
-const mona = Mona_Sans({ variable: "--font-mona", subsets: ["latin"], weight: "variable" });
+const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
 
 
 export const metadata: Metadata = {
@@ -11,11 +10,11 @@ export const metadata: Metadata = {
   description: "Ask anything. The model builds an interface, and you answer it by moving your MacBook's lid.",
 };
 
-export const viewport: Viewport = { themeColor: "#0d1117" };
+export const viewport: Viewport = { themeColor: "#f5f5f7" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${mona.variable} h-full antialiased`}>
+    <html lang="en" className={`${inter.variable} h-full antialiased`}>
       <body className="min-h-full">{children}</body>
     </html>
   );

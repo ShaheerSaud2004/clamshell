@@ -28,3 +28,7 @@ export const useLevel = () => useContext(LevelContext);
 /** True inside the unhinged version, so pieces can misbehave. */
 export const WildContext = createContext(false);
 export const useWild = () => useContext(WildContext);
+
+/** The live lid tile, which the answer places in its own grid. */
+export const LidSlot = createContext<React.ReactNode>(null);
+export const useLidSlot = () => useContext(LidSlot);

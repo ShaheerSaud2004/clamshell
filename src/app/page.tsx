@@ -4,18 +4,38 @@ import "@/lib/no-devtools";
 import { Renderer } from "@openuidev/react-lang";
 import { AnimatePresence, motion } from "framer-motion";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { LEVELS, LevelContext, levelFor, type Level } from "@/lib/level";
+import { LEVELS, LevelContext, levelFor, LidSlot, type Level } from "@/lib/level";
 import { band, boing, chime, LidProvider, tick, useLid } from "@/lib/lid";
 import { library } from "@/lib/library";
-import { Laptop } from "@/components/laptop";
+import { Dots } from "@/components/blocks";
 
 const PRESETS = [
-  { label: "Tokyo", ask: "Plan a week in Tokyo." },
-  { label: "The internet", ask: "Explain how the internet works." },
-  { label: "Saturday", ask: "Plan my Saturday." },
-  { label: "A dog?", ask: "Should I get a dog?" },
-  { label: "Sourdough", ask: "Teach me to make sourdough bread." },
+  { label: "Tokyo", emoji: "🗼", ask: "Plan a week in Tokyo." },
+  { label: "The internet", emoji: "🌐", ask: "Explain how the internet works." },
+  { label: "Saturday", emoji: "☀️", ask: "Plan my Saturday." },
+  { label: "A dog?", emoji: "🐕", ask: "Should I get a dog?" },
+  { label: "Sourdough", emoji: "🍞", ask: "Teach me to make sourdough bread." },
 ];
+
+/** The hinge, drawn: a base, a lid at the live angle, and the four levels on an arc. */
+function Hinge({ angle, level }: { angle: number | null; level: Level | null }) {
+  const W = 200, hx = 120, hy = 110, len = 84, r = 66;
+  const pt = (deg: number, rad: number) => ({ x: Math.round((hx - Math.cos((deg * Math.PI) / 180) * rad) * 10) / 10, y: Math.round((hy - Math.sin((deg * Math.PI) / 180) * rad) * 10) / 10 });
+  const lid = pt(angle ?? 105, len);
+  return (
+    <svg viewBox={`0 0 ${W} 130`} className="w-full max-w-[200px] self-center md:max-w-none" aria-hidden>
+      {LEVELS.map((l) => {
+        const p = pt(Math.max(l.from, 6) + 2, r);
+        const q = pt(Math.min(l.to, 160) - 2, r);
+        const on = l.id === level;
+        return <path key={l.id} d={`M ${p.x} ${p.y} A ${r} ${r} 0 0 1 ${q.x} ${q.y}`} fill="none" stroke={l.id === "unhinged" ? "#ff5ca8" : "#2997ff"} strokeOpacity={on ? 1 : 0.28} strokeWidth={on ? 8 : 5} strokeLinecap="round" />;
+      })}
+      <line x1={hx - len - 4} y1={hy} x2={hx + 10} y2={hy} stroke="#f5f5f7" strokeWidth="7" strokeLinecap="round" />
+      <motion.line x1={hx} y1={hy} animate={{ x2: lid.x, y2: lid.y }} transition={{ type: "spring", stiffness: 380, damping: 30 }} stroke="#f5f5f7" strokeWidth="5" strokeLinecap="round" />
+      <circle cx={hx} cy={hy} r="5" fill="#111113" stroke="#f5f5f7" strokeWidth="3" />
+    </svg>
+  );
+}
 
 const clean = (t: string) => t.replace(/^\s*```[\w-]*\s*\n?/, "").replace(/\n?```\s*$/, "").replace(/\n@@error[\s\S]*$/, "");
 
@@ -127,173 +147,154 @@ function App() {
     status === "live" ? "Live hinge" : status === "keyboard" ? "Keyboard: ↑ ↓ Enter" : status === "no-sensor" ? "No sensor: ↑ ↓ Enter" : status === "online" ? "Online demo" : "Finding the hinge…";
   const levelInfo = LEVELS.find((l) => l.id === level)!;
 
-  const levelHint =
-    phase === "home"
-      ? "Tilt to pick · nod to ask"
-      : level === "unhinged"
-        ? "Bring it back up to calm it down"
-        : level === "full"
-          ? "Close for less · push back to go unhinged"
-          : "Open for more";
+  const lidTile = (
+    <div className="bento bento-dark rise flex h-full flex-col justify-between gap-3 p-5" style={{ animationDelay: "60ms" }}>
+      <div className="flex items-center justify-between">
+        <span className="kicker">Your lid</span>
+        <span className={`flex items-center gap-1.5 text-[11px] font-semibold ${status === "live" ? "text-[#30d158]" : "text-muted"}`}>
+          <span className={`size-1.5 rounded-full ${status === "live" ? "bg-[#30d158]" : "bg-muted"}`} />
+          {statusText}
+        </span>
+      </div>
+      <Hinge angle={raw} level={phase === "answer" ? level : null} />
+      <div className="flex items-end justify-between">
+        <span className="big text-5xl tabular-nums">{raw ?? "—"}°</span>
+        {phase === "answer" ? <span className={`text-sm font-bold ${wild ? "text-[#ff5ca8]" : "text-[#2997ff]"}`}>{levelInfo.label}</span> : null}
+      </div>
+    </div>
+  );
 
   return (
-    <div className="relative min-h-screen overflow-hidden bg-[radial-gradient(80%_60%_at_50%_30%,#1a1f27_0%,#0d1117_55%,#05070a_100%)]">
-      <header className="relative z-30 border-b border-[var(--border-muted)] bg-[rgb(1_4_9/0.6)] backdrop-blur-md">
-        <div className="flex items-center gap-3 px-6 py-3.5">
-          <button onClick={home} className="flex items-center gap-2 text-cream">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden>
+    <div className="min-h-screen">
+      <header className="mx-auto flex max-w-6xl items-center gap-3 px-4 pb-2 pt-5 sm:px-6">
+        <button onClick={home} className="flex items-center gap-2">
+          <span className="grid size-8 place-items-center rounded-[10px] bg-ink text-white">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
               <path d="M3 18h18" />
               <path d="M6 18 9 5.5h11" />
             </svg>
-            <span className="text-base font-semibold">clamshell</span>
-          </button>
-          <span className="text-muted">/</span>
-          <span className="truncate text-muted">{phase === "home" ? "ask" : request}</span>
-          <div className="flex-1" />
-          {status === "online" ? (
-            <a className="hidden text-xs text-muted underline-offset-2 hover:underline sm:block" href="https://github.com/ShaheerSaud2004/clamshell" target="_blank" rel="noreferrer">
-              The real thing reads a MacBook&apos;s lid · GitHub
-            </a>
-          ) : null}
-          <span className={`chip whitespace-nowrap ${status === "live" ? "chip-live" : ""}`}>
-            <span className="dot" /> {statusText}
           </span>
-        </div>
+          <span className="text-[17px] font-bold tracking-tight">clamshell</span>
+        </button>
+        <div className="flex-1" />
+        {status === "online" ? (
+          <a className="hidden rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-muted shadow-sm sm:block" href="https://github.com/ShaheerSaud2004/clamshell" target="_blank" rel="noreferrer">
+            Online demo · the real one reads a MacBook&apos;s lid ↗
+          </a>
+        ) : null}
+        {phase === "answer" ? (
+          <button onClick={home} className="pill-btn px-4 py-1.5 text-sm">
+            New question
+          </button>
+        ) : null}
       </header>
 
-      {/* the live reading, off to the side */}
-      <div className="pointer-events-none absolute left-6 top-20 z-20 hidden md:block">
-        <p className="font-mono text-5xl font-semibold tracking-tight text-cream tabular-nums">{raw ?? "—"}°</p>
-        <div className="mt-3 flex gap-1 border-b border-[var(--border-muted)]">
-          {LEVELS.map((l) => {
-            const on = phase === "answer" && l.id === level;
-            return (
-              <span key={l.id} className={`relative px-2.5 pb-2.5 pt-1.5 text-sm ${on ? "font-semibold text-cream" : "text-muted"}`}>
-                {l.label}
-                {on ? <motion.span layoutId="lvl" className={`absolute inset-x-1.5 -bottom-px h-0.5 rounded-full ${wild ? "bg-[#ab7df8]" : "bg-[#f78166]"}`} /> : null}
-              </span>
-            );
-          })}
-        </div>
-        <p className="mt-3 text-xs text-muted">{levelHint}</p>
-      </div>
+      <main className={`mx-auto max-w-6xl px-4 py-3 sm:px-6 ${standIn ? "pb-28" : "pb-12"}`}>
+        {phase === "home" ? (
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+            <div className="bento rise col-span-2 flex flex-col justify-between gap-8 p-7 sm:p-9 md:row-span-2">
+              <span className="kicker">Your lid is the zoom</span>
+              <h1 className="big text-5xl sm:text-7xl">
+                Close it for the TL;DR.
+                <br />
+                <span className="text-muted">Open it for everything.</span>
+              </h1>
+              <p className="max-w-md text-[16px] text-[#424245]">Ask anything. The answer is written four ways in OpenUI, and the angle of your MacBook&apos;s lid picks which one you see.</p>
+            </div>
+            <div className="col-span-2 md:col-span-1 md:row-span-2">{lidTile}</div>
+            <div className="bento bento-blue rise col-span-2 flex flex-col justify-between gap-4 p-6 md:col-span-1 md:row-span-2" style={{ animationDelay: "120ms" }}>
+              <span className="kicker !text-white/70">Four ways</span>
+              <ul className="grid gap-2.5">
+                {[...LEVELS].reverse().map((l) => (
+                  <li key={l.id} className="flex items-baseline justify-between">
+                    <span className="text-lg font-bold">{l.label}</span>
+                    <span className="font-mono text-xs text-white/70">{l.id === "tldr" ? `<${l.to}°` : l.id === "unhinged" ? `${l.from}°+` : `${l.from}–${l.to}°`}</span>
+                  </li>
+                ))}
+              </ul>
+              <span className="text-xs text-white/75">Push it all the way back to go unhinged.</span>
+            </div>
 
-      <main className={`relative ${standIn ? "pb-24 md:pb-0" : ""}`}>
-        <div className="px-3 pt-3 md:hidden">
-          <p className="flex items-baseline justify-between text-sm text-muted">
-            <span className="font-mono text-2xl font-semibold text-cream">{raw ?? "—"}°</span>
-            <span>{phase === "answer" ? levelInfo.label : "Tilt to pick · nod to ask"}</span>
-          </p>
-        </div>
-        <Laptop angle={raw ?? 105} wild={wild}>
-          {/* the screen: a GitHub-style window */}
-          <div className="flex items-center gap-2 border-b border-[var(--border-muted)] bg-[#010409] px-4 pb-2 pt-6 text-xs text-[var(--muted)]">
-            <b className="text-cream">clamshell</b>
-            <span>/</span>
-            <span className="truncate">{phase === "home" ? "new-question" : slug(request)}</span>
-            <span className="ml-auto rounded-md border border-[var(--border)] bg-[#212830] px-2 py-0.5 font-mono text-[11px] text-cream">⎇ {phase === "home" ? "main" : level}</span>
+            <div className="stagger col-span-2 grid grid-cols-2 gap-3 sm:grid-cols-5 md:col-span-4">
+              {PRESETS.map((p, k) => (
+                <motion.button
+                  key={p.label}
+                  onClick={() => void start(p.ask)}
+                  animate={{ y: homeIndex === k ? -6 : 0 }}
+                  className={`bento bento-hover flex flex-col items-start gap-6 p-5 text-left ${homeIndex === k ? "!bg-ink text-white" : ""}`}
+                >
+                  <span className="text-3xl">{p.emoji}</span>
+                  <span className="text-base font-bold">{p.label}</span>
+                </motion.button>
+              ))}
+            </div>
+
+            <form
+              className="bento rise col-span-2 flex items-center gap-2 p-2 md:col-span-4"
+              style={{ animationDelay: "300ms" }}
+              onSubmit={(e) => {
+                e.preventDefault();
+                void start(draft);
+              }}
+            >
+              <input
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                placeholder="…or ask your own question"
+                className="min-w-0 flex-1 bg-transparent px-4 py-3 text-[16px] outline-none placeholder:text-muted"
+              />
+              <span className="hidden text-xs text-muted sm:block">tilt to pick · nod to ask</span>
+              <button className="pill-btn px-6 py-3 text-sm">Ask</button>
+            </form>
           </div>
-          <div className="lap-scroll">
-            <AnimatePresence mode="popLayout">
-              {phase === "home" ? (
-                <motion.div key="home" className="px-8 py-7" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
-                  <h1 className="font-serif text-4xl font-semibold leading-[1.08] text-cream">
-                    Close it for the TL;DR.
-                    <br />
-                    <span className="text-muted">Open it for everything.</span>
-                  </h1>
-                  <p className="mt-3 max-w-lg text-[15px] text-cream/60">Ask anything. The answer is written four ways in OpenUI, and this lid picks which one you see.</p>
-                  <div className="mt-6 grid grid-cols-5 gap-2">
-                    {PRESETS.map((p, k) => (
-                      <motion.button
-                        key={p.label}
-                        onClick={() => void start(p.ask)}
-                        animate={{ y: homeIndex === k ? -4 : 0 }}
-                        className={`rounded-md px-2 py-4 text-center text-sm font-semibold ${homeIndex === k ? "glass-amber" : "btn"}`}
-                      >
-                        {p.label}
-                      </motion.button>
-                    ))}
-                  </div>
-                  <p className="mt-2 flex justify-between text-[11px] text-muted">
-                    <span>← close</span>
-                    <span className="text-amber">tilt to pick, nod to ask</span>
-                    <span>open →</span>
+        ) : (
+          <LidSlot.Provider value={lidTile}>
+            {error ? (
+              <div className="grid gap-3 md:grid-cols-4">
+                <div className="bento p-7 md:col-span-3">
+                  <p className="big text-3xl">That didn&apos;t work</p>
+                  <p className="mt-2 text-muted">{error}</p>
+                  <p className="mt-4 text-sm font-semibold text-blue">Nod to go back.</p>
+                </div>
+                {lidTile}
+              </div>
+            ) : !program ? (
+              <div className="grid gap-3 md:grid-cols-4">
+                <div className="bento flex flex-col justify-between gap-6 p-7 md:col-span-3">
+                  <p className="text-muted">{request}</p>
+                  <p className="flex items-center gap-3 text-lg font-semibold">
+                    <Dots /> Writing it four ways…
                   </p>
-                  <form
-                    className="mt-6 flex gap-2"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      void start(draft);
-                    }}
-                  >
-                    <input
-                      value={draft}
-                      onChange={(e) => setDraft(e.target.value)}
-                      placeholder="…or type your own question"
-                      className="min-w-0 flex-1 rounded-md border border-[var(--border)] bg-[#0d1117] px-3 py-2 text-sm text-cream outline-none placeholder:text-[var(--muted)] focus:border-amber focus:shadow-[0_0_0_3px_rgb(68_147_248/0.3)]"
-                    />
-                    <button className="btn-primary rounded-md px-4 text-sm">Ask</button>
-                  </form>
-                </motion.div>
-              ) : (
-                <motion.div key="answer" className="px-7 py-6" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
-                  {error ? (
-                    <div className="rounded-md border border-[var(--border)] p-6">
-                      <p className="text-2xl font-semibold text-cream">That didn&apos;t work</p>
-                      <p className="mt-2 text-cream/60">{error}</p>
-                      <p className="mt-4 text-sm text-amber/80">Nod to go back.</p>
-                    </div>
-                  ) : !program ? (
-                    <Waiting text="Writing it four ways…" />
-                  ) : (
-                    <LevelContext.Provider value={level}>
-                      <Renderer response={program} library={library} isStreaming={streaming} />
-                      <p className="mt-6 text-center text-xs text-cream/40">{streaming ? "Still writing the other versions…" : "Nod for a new question"}</p>
-                    </LevelContext.Provider>
-                  )}
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
-        </Laptop>
+                </div>
+                {lidTile}
+              </div>
+            ) : (
+              <LevelContext.Provider value={level}>
+                <Renderer response={program} library={library} isStreaming={streaming} />
+                <p className="mt-6 text-center text-sm text-muted">
+                  {streaming ? "Still writing the other versions…" : level === "unhinged" ? "Bring the lid back up to calm it down · nod for a new question" : "Close the lid for less, open it for more · nod for a new question"}
+                </p>
+              </LevelContext.Provider>
+            )}
+          </LidSlot.Provider>
+        )}
       </main>
 
       {standIn ? (
         <div className="fixed inset-x-0 bottom-4 z-40 flex justify-center px-4">
-          <div className="flex items-center gap-2 rounded-md border border-[var(--border)] bg-[#151b23] p-2 shadow-2xl">
-            <button onClick={() => nudge(-6)} className="btn rounded-md px-4 py-2 text-sm" aria-label="Close the lid a little">
+          <div className="flex items-center gap-1 rounded-full bg-white p-1.5 shadow-[0_10px_30px_-10px_rgb(0_0_0/0.3)]">
+            <button onClick={() => nudge(-6)} className="rounded-full px-4 py-2 text-sm font-semibold text-muted hover:bg-[#f0f0f3]" aria-label="Close the lid a little">
               ← close
             </button>
-            <button onClick={nod} className="btn-primary rounded-md px-6 py-2 text-sm" aria-label="Nod">
+            <button onClick={nod} className="pill-btn px-6 py-2 text-sm" aria-label="Nod">
               Nod
             </button>
-            <button onClick={() => nudge(6)} className="btn rounded-md px-4 py-2 text-sm" aria-label="Open the lid a little">
+            <button onClick={() => nudge(6)} className="rounded-full px-4 py-2 text-sm font-semibold text-muted hover:bg-[#f0f0f3]" aria-label="Open the lid a little">
               open →
             </button>
           </div>
         </div>
       ) : null}
-    </div>
-  );
-}
-
-const slug = (t: string) =>
-  t
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "")
-    .slice(0, 40) || "answer";
-
-function Waiting({ text }: { text: string }) {
-  return (
-    <div className="mt-6 flex items-center gap-3 text-cream/60">
-      <span className="flex gap-1">
-        {[0, 1, 2].map((i) => (
-          <motion.span key={i} className="size-2 rounded-md bg-amber" animate={{ opacity: [0.2, 1, 0.2] }} transition={{ duration: 1, repeat: Infinity, delay: i * 0.15 }} />
-        ))}
-      </span>
-      {text}
     </div>
   );
 }

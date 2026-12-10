@@ -2,80 +2,78 @@
 
 import { type ComponentRenderProps } from "@openuidev/react-lang";
 import { AnimatePresence, motion } from "framer-motion";
-import { LEVELS, useLevel, useWild, WildContext, type Level } from "@/lib/level";
+import { LEVELS, useLevel, useLidSlot, useWild, WildContext, type Level } from "@/lib/level";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type P<T> = ComponentRenderProps<T> & { statementId?: string; renderNode: (n: any) => React.ReactNode };
 
 const cx = (...p: (string | false | null | undefined)[]) => p.filter(Boolean).join(" ");
+const WILD = ["bento-wild", "bento-wild-2", "bento-wild-3"];
+const tilt = (k: number) => ({ rotate: `${[-2, 1.5, -1, 2.5][k % 4]}deg` });
 
 /* ---------- the root: one answer, four zoom levels, the hinge picks ---------- */
 
-const ORDER: Level[] = ["tldr", "brief", "full", "unhinged"];
-
 export function ZoomBlock({ props, renderNode }: P<{ title: string } & Partial<Record<Level, unknown>>>) {
   const level = useLevel();
+  const lid = useLidSlot();
   const node = props[level];
   const rendered = node ? renderNode(node) : null;
-  const depth = ORDER.indexOf(level);
+  const wild = level === "unhinged";
   return (
-    <div>
-      <h2 className="hero-text rise font-serif text-3xl leading-tight sm:text-5xl">{props.title}</h2>
-      <div className="mb-6 mt-4">
-        <LevelMeter level={level} />
+    <div className={cx("grid grid-cols-1 gap-3 md:grid-cols-4", wild && "is-wild")}>
+      <div className={cx("bento rise flex flex-col justify-between gap-6 p-7 md:col-span-3", wild && "bento-wild")}>
+        <h2 className="big text-4xl sm:text-6xl">{props.title}</h2>
+        <Segments level={level} wild={wild} />
       </div>
-      <div style={{ perspective: 1400 }}>
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.div
-            key={level}
-            initial={{ opacity: 0, rotateX: 14, y: 18, scale: 0.97, filter: "blur(10px)" }}
-            animate={{ opacity: 1, rotateX: 0, y: 0, scale: 1, filter: "blur(0px)" }}
-            exit={{ opacity: 0, rotateX: -14, y: -12, scale: 0.97, filter: "blur(10px)" }}
-            transition={{ duration: 0.32, ease: [0.2, 0.8, 0.2, 1] }}
-            style={{ transformOrigin: "50% 100%" }}
-            data-depth={depth}
-          >
-            {rendered ?? <Unfolding label={LEVELS[depth].label} />}
-          </motion.div>
-        </AnimatePresence>
-      </div>
+      {lid}
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.div
+          key={level}
+          className="md:col-span-4"
+          initial={{ opacity: 0, y: 16, scale: 0.98 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: -10, scale: 0.98 }}
+          transition={{ duration: 0.3, ease: [0.2, 0.8, 0.2, 1] }}
+        >
+          {rendered ?? <Unfolding label={LEVELS.find((l) => l.id === level)!.label} />}
+        </motion.div>
+      </AnimatePresence>
     </div>
   );
 }
 
-function LevelMeter({ level }: { level: Level }) {
-  // Like a repository's tab bar: the lid's level is underlined.
+/** A segmented control with a sliding pill. */
+function Segments({ level, wild }: { level: Level; wild: boolean }) {
   return (
-    <nav className="flex gap-1 overflow-x-auto border-b border-[var(--border-muted)]">
+    <div className={cx("flex w-fit gap-1 rounded-full p-1", wild ? "bg-white/20" : "bg-[#f0f0f3]")}>
       {LEVELS.map((l) => {
         const on = l.id === level;
         return (
-          <span key={l.id} className="relative shrink-0 px-1 pb-2 pt-1 text-sm">
-            <span className={cx("rounded-md px-2.5 py-1.5", on ? "font-semibold text-cream" : "text-muted")}>{l.label}</span>
-            {on ? (
-              <motion.span
-                layoutId="level-underline"
-                className="absolute inset-x-1 -bottom-px h-0.5 rounded-md"
-                style={{ background: l.id === "unhinged" ? "#ab7df8" : "#f78166" }}
-              />
-            ) : null}
+          <span key={l.id} className={cx("relative rounded-full px-3.5 py-1.5 text-[13px] font-semibold", on ? (wild ? "text-[#8b5cff]" : "text-white") : wild ? "text-white/80" : "text-muted")}>
+            {on ? <motion.span layoutId="seg" className={cx("absolute inset-0 rounded-full", wild ? "bg-white" : "bg-ink")} transition={{ type: "spring", stiffness: 500, damping: 38 }} /> : null}
+            <span className="relative">{l.label}</span>
           </span>
         );
       })}
-    </nav>
+    </div>
   );
 }
 
 function Unfolding({ label }: { label: string }) {
   return (
-    <div className="glass flex items-center gap-3 rounded-md p-5 text-muted">
-      <span className="flex gap-1">
-        {[0, 1, 2].map((i) => (
-          <motion.span key={i} className="size-2 rounded-full bg-amber" animate={{ opacity: [0.2, 1, 0.2] }} transition={{ duration: 1, repeat: Infinity, delay: i * 0.15 }} />
-        ))}
-      </span>
-      Writing the {label} version…
+    <div className="bento flex items-center gap-3 p-6 text-muted">
+      <Dots /> Writing the {label} version…
     </div>
+  );
+}
+
+export function Dots() {
+  return (
+    <span className="flex gap-1">
+      {[0, 1, 2].map((i) => (
+        <motion.span key={i} className="size-2 rounded-full bg-blue" animate={{ opacity: [0.2, 1, 0.2] }} transition={{ duration: 1, repeat: Infinity, delay: i * 0.15 }} />
+      ))}
+    </span>
   );
 }
 
@@ -83,51 +81,73 @@ function Unfolding({ label }: { label: string }) {
 
 export function TldrBlock({ props }: P<{ line: string; emoji?: string }>) {
   return (
-    <div className="flex min-h-[46vh] flex-col items-center justify-center px-2 text-center">
-      {props.emoji ? (
-        <motion.span initial={{ scale: 0.6, rotate: -12 }} animate={{ scale: 1, rotate: 0 }} className="text-7xl sm:text-8xl">
-          {props.emoji}
-        </motion.span>
-      ) : null}
-      <p className="hero-text mt-6 max-w-3xl font-serif text-3xl leading-tight sm:text-5xl">{props.line}</p>
-      <p className="mt-5 text-sm text-muted">That&apos;s it. That&apos;s the answer.</p>
+    <div className="bento bento-blue flex min-h-[44vh] flex-col justify-between p-8 sm:p-10">
+      <span className="kicker !text-white/70">TL;DR</span>
+      <div>
+        {props.emoji ? (
+          <motion.span initial={{ scale: 0.5, rotate: -15 }} animate={{ scale: 1, rotate: 0 }} className="block text-7xl sm:text-8xl">
+            {props.emoji}
+          </motion.span>
+        ) : null}
+        <p className="big mt-5 max-w-4xl text-4xl sm:text-6xl">{props.line}</p>
+      </div>
+      <span className="text-sm text-white/70">That&apos;s it. That&apos;s the answer. Open the lid for more.</span>
     </div>
   );
 }
 
+const Tiles = ({ children, wild }: { children: React.ReactNode; wild?: boolean }) => (
+  <div className={cx("stagger grid grid-flow-row-dense grid-cols-1 gap-3 md:grid-cols-4", wild && "is-wild")}>{children}</div>
+);
+
 export function BriefBlock({ props, renderNode }: P<{ children: unknown[] }>) {
-  return <div className="stagger mx-auto grid max-w-3xl gap-4">{renderNode(props.children)}</div>;
+  return <Tiles>{renderNode(props.children)}</Tiles>;
 }
 
 export function FullBlock({ props, renderNode }: P<{ children: unknown[] }>) {
-  return <div className="stagger grid gap-4">{renderNode(props.children)}</div>;
+  return <Tiles>{renderNode(props.children)}</Tiles>;
 }
 
 export function UnhingedBlock({ props, renderNode }: P<{ children: unknown[] }>) {
   return (
     <WildContext.Provider value={true}>
-      <motion.div className="stagger grid gap-5" animate={{ rotate: [-0.6, 0.6, -0.6] }} transition={{ duration: 2.4, repeat: Infinity, ease: "easeInOut" }}>
-        {renderNode(props.children)}
-      </motion.div>
+      <Tiles wild>{renderNode(props.children)}</Tiles>
     </WildContext.Provider>
   );
 }
 
-/* ---------- pieces ---------- */
+/* ---------- pieces: each is one or more tiles ---------- */
 
 export function CardBlock({ props }: P<{ title: string; body: string; tag?: string }>) {
   const wild = useWild();
   return (
-    <div className={cx("glow-box rounded-md", wild ? "glass-wild -rotate-1" : "glass")}>
-      <div className={cx("flex items-center gap-2 border-b px-4 py-2.5", wild ? "border-[#ab7df8]/40" : "border-[var(--border)] bg-[var(--canvas-subtle)]")}>
-        <span className={cx("size-2 rounded-full", wild ? "bg-[#ab7df8]" : "bg-[#3fb950]")} />
-        <span className={cx("rounded-[2em] border px-2 text-xs font-medium", wild ? "border-[#ab7df8]/60" : "border-[var(--border)] text-muted")}>{props.tag || "Answer"}</span>
+    <motion.div
+      className={cx("bento bento-hover flex flex-col justify-between gap-6 p-7 md:col-span-2 md:row-span-2", wild && "bento-wild")}
+      animate={wild ? { rotate: [-1.5, 1.5, -1.5] } : undefined}
+      transition={{ duration: 2.2, repeat: Infinity, ease: "easeInOut" }}
+    >
+      <span className={cx("kicker", wild && "!text-white/75")}>{props.tag || "The answer"}</span>
+      <div>
+        <p className="big text-3xl sm:text-4xl">{props.title}</p>
+        <p className={cx("mt-3 text-[16px] leading-relaxed", wild ? "text-white/90" : "text-[#424245]")}>{props.body}</p>
       </div>
-      <div className="px-5 py-5">
-        <p className={cx("font-serif text-2xl leading-snug sm:text-3xl", wild ? "text-[#e2c5ff]" : "text-cream")}>{props.title}</p>
-        <p className={cx("mt-2 text-base leading-relaxed", wild ? "text-[#d2a8ff]" : "text-[#c9d1d9]")}>{props.body}</p>
-      </div>
-    </div>
+    </motion.div>
+  );
+}
+
+export function StatsBlock({ props }: P<{ items: { label: string; value: string }[] }>) {
+  const wild = useWild();
+  const items = (props.items ?? []).filter((s) => s && s.label).slice(0, 4);
+  const style = ["", "bento-dark", "bento-blue", ""];
+  return (
+    <>
+      {items.map((s, k) => (
+        <div key={k} className={cx("bento bento-hover flex min-h-32 flex-col justify-between p-5", wild ? WILD[k % 3] : style[k % 4])} style={wild ? tilt(k) : undefined}>
+          <span className={cx("kicker", (wild || style[k % 4]) && "!text-current opacity-70")}>{s.label}</span>
+          <span className="big text-3xl">{s.value}</span>
+        </div>
+      ))}
+    </>
   );
 }
 
@@ -135,18 +155,20 @@ export function GridBlock({ props }: P<{ title: string; items: { title: string; 
   const wild = useWild();
   const items = (props.items ?? []).filter((i) => i && i.title);
   return (
-    <div>
-      <p className="mb-2 text-base font-semibold text-cream">{props.title}</p>
-      <div className="stagger grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {items.map((it, k) => (
-          <div key={k} className={cx("tile rounded-md p-4", wild ? "glass-wild" : "glass")} style={wild ? { rotate: `${k % 2 ? 1.5 : -1.5}deg` } : undefined}>
-            <p className={cx("text-sm font-semibold", wild ? "text-[#e2c5ff]" : "text-amber")}>{it.title}</p>
-            <p className="mt-1 text-[13px] leading-snug text-muted">{it.body}</p>
-            {it.tag ? <span className="mt-3 inline-block rounded-[2em] border border-[var(--border)] px-2 text-xs text-muted">{it.tag}</span> : null}
-          </div>
-        ))}
-      </div>
-    </div>
+    <>
+      <p className="big px-2 pt-4 text-2xl md:col-span-4">{props.title}</p>
+      {items.map((it, k) => (
+        <div
+          key={k}
+          className={cx("bento bento-hover flex flex-col gap-2 p-5", items.length <= 2 ? "md:col-span-2" : k === 0 && items.length % 4 === 3 ? "md:col-span-2" : "", wild && WILD[k % 3])}
+          style={wild ? tilt(k) : undefined}
+        >
+          {it.tag ? <span className={cx("kicker", wild && "!text-current opacity-70")}>{it.tag}</span> : null}
+          <p className="text-lg font-bold leading-snug tracking-tight">{it.title}</p>
+          <p className={cx("text-[14px] leading-snug", wild ? "opacity-85" : "text-muted")}>{it.body}</p>
+        </div>
+      ))}
+    </>
   );
 }
 
@@ -154,13 +176,13 @@ export function StepsBlock({ props }: P<{ title: string; items: string[] }>) {
   const wild = useWild();
   const items = (props.items ?? []).filter(Boolean);
   return (
-    <div className={cx("overflow-hidden rounded-md", wild ? "glass-wild rotate-1" : "glass")}>
-      <p className={cx("border-b px-4 py-2.5 text-sm font-semibold", wild ? "border-[#ab7df8]/40" : "border-[var(--border)] bg-[var(--canvas-subtle)] text-cream")}>{props.title}</p>
-      <ol>
+    <div className={cx("bento p-7 md:col-span-2", wild ? "bento-wild" : "")} style={wild ? tilt(1) : undefined}>
+      <p className="big text-2xl">{props.title}</p>
+      <ol className="mt-4 grid gap-3">
         {items.map((s, k) => (
-          <li key={k} className={cx("flex items-start gap-3 px-4 py-2.5 text-[15px]", k > 0 && (wild ? "border-t border-[#ab7df8]/25" : "border-t border-[var(--border-muted)]"))}>
-            <span className={cx("num mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border text-[11px]", wild ? "border-[#ab7df8]/60" : "border-[var(--border)] text-muted")}>{k + 1}</span>
-            <span className={cx("leading-snug", wild ? "text-[#e2c5ff]" : "text-[#c9d1d9]")}>{s}</span>
+          <li key={k} className="flex items-start gap-3 text-[15px] leading-snug">
+            <span className={cx("grid size-6 shrink-0 place-items-center rounded-full text-xs font-bold", wild ? "bg-white text-[#8b5cff]" : "bg-ink text-white")}>{k + 1}</span>
+            <span className={wild ? "text-white/95" : "text-[#424245]"}>{s}</span>
           </li>
         ))}
       </ol>
@@ -168,25 +190,12 @@ export function StepsBlock({ props }: P<{ title: string; items: string[] }>) {
   );
 }
 
-export function StatsBlock({ props }: P<{ items: { label: string; value: string }[] }>) {
-  const wild = useWild();
-  const items = (props.items ?? []).filter((s) => s && s.label);
-  return (
-    <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${Math.max(1, items.length)}, minmax(0, 1fr))` }}>
-      {items.map((s, k) => (
-        <div key={k} className={cx("rounded-md px-4 py-3", wild ? "glass-wild" : "glass")}>
-          <p className="text-xs text-muted">{s.label}</p>
-          <p className={cx("mt-0.5 text-xl font-semibold", wild ? "text-[#e2c5ff]" : "text-cream")}>{s.value}</p>
-        </div>
-      ))}
-    </div>
-  );
-}
-
 export function NoteBlock({ props }: P<{ text: string }>) {
+  const wild = useWild();
   return (
-    <p className="rounded-md border border-[rgb(68_147_248/0.4)] bg-[rgb(56_139_253/0.1)] px-4 py-3 text-[15px] text-[#c9d1d9]">
-      <span className="font-semibold text-amber">Note</span> · {props.text}
-    </p>
+    <div className={cx("bento flex flex-col justify-between gap-4 p-6 md:col-span-2", wild ? "bento-wild-2" : "bento-dark")} style={wild ? tilt(2) : undefined}>
+      <span className={cx("kicker", "!text-current opacity-60")}>Good to know</span>
+      <p className="text-lg font-semibold leading-snug">{props.text}</p>
+    </div>
   );
 }
