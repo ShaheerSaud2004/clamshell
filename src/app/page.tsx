@@ -103,7 +103,8 @@ function Backdrop({ angle }: { angle: number | null }) {
 /* ---------- app ---------- */
 
 function App() {
-  const { angle, raw, status, onNod } = useLid();
+  const { angle, raw, status, onNod, nudge, nod } = useLid();
+  const standIn = status === "online" || status === "no-sensor";
   const [phase, setPhase] = useState<Phase>("home");
   const [request, setRequest] = useState("");
   const [draft, setDraft] = useState("");
@@ -224,7 +225,7 @@ function App() {
   );
 
   const statusText =
-    status === "live" ? "Live hinge" : status === "keyboard" ? "Keyboard stand-in: ↑ ↓ and Enter" : status === "no-sensor" ? "No lid sensor: use ↑ ↓ and Enter" : "Finding the hinge…";
+    status === "live" ? "Live hinge" : status === "keyboard" ? "Keyboard stand-in: ↑ ↓ and Enter" : status === "no-sensor" ? "No lid sensor: use ↑ ↓ and Enter" : status === "online" ? "Online demo: ↑ ↓ and Enter" : "Finding the hinge…";
 
   return (
     <div className="relative min-h-screen">
@@ -239,12 +240,22 @@ function App() {
         </span>
       </header>
 
-      <main className="mx-auto grid max-w-6xl gap-10 px-6 pb-16 lg:grid-cols-[280px_minmax(0,1fr)]">
+      <main className={`mx-auto grid max-w-6xl gap-10 px-6 lg:grid-cols-[280px_minmax(0,1fr)] ${standIn ? "pb-36" : "pb-16"}`}>
         <aside className="lg:sticky lg:top-8 lg:self-start">
           <div className="glass rounded-[2rem] p-5">
             <Hinge angle={raw} />
             <p className="mt-1 font-serif text-6xl leading-none text-cream tabular-nums">{raw ?? "—"}°</p>
-            <p className="mt-2 text-sm text-cream/45">Your MacBook&apos;s lid, live. Tilt slowly to aim, dip and return to nod.</p>
+            {status === "online" ? (
+              <p className="mt-2 text-sm text-cream/55">
+                This online copy can&apos;t feel your lid. Tilt with ↑ ↓ (or the buttons), nod with Enter. The real thing runs on a MacBook:{" "}
+                <a className="text-amber underline underline-offset-2" href="https://github.com/ShaheerSaud2004/clamshell" target="_blank" rel="noreferrer">
+                  get it on GitHub
+                </a>
+                .
+              </p>
+            ) : (
+              <p className="mt-2 text-sm text-cream/45">Your MacBook&apos;s lid, live. Tilt slowly to aim, dip and return to nod.</p>
+            )}
           </div>
           {phase !== "home" ? (
             <p className="mt-4 px-1 text-sm text-cream/40">
@@ -327,6 +338,22 @@ function App() {
           </AnimatePresence>
         </section>
       </main>
+
+      {standIn ? (
+        <div className="fixed inset-x-0 bottom-4 z-20 flex justify-center px-4">
+          <div className="glass flex items-center gap-2 rounded-full bg-[#12110f]/70 p-2">
+            <button onClick={() => nudge(-6)} className="glass rounded-full px-5 py-3 text-sm text-cream/85" aria-label="Close the lid a little">
+              ← close
+            </button>
+            <button onClick={nod} className="glass-amber rounded-full px-7 py-3 text-sm font-medium" aria-label="Nod">
+              Nod
+            </button>
+            <button onClick={() => nudge(6)} className="glass rounded-full px-5 py-3 text-sm text-cream/85" aria-label="Open the lid a little">
+              open →
+            </button>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -5,7 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 /** The comfortable part of the hinge's travel, in degrees. Controls map onto this range. */
 export const RANGE = { lo: 72, hi: 132 };
 
-export type LidStatus = "connecting" | "live" | "keyboard" | "no-sensor";
+export type LidStatus = "connecting" | "live" | "keyboard" | "no-sensor" | "online";
 
 type LidApi = {
   /** angle that only moves when the lid moves slowly, so a nod doesn't disturb values */
@@ -15,6 +15,9 @@ type LidApi = {
   /** register the handler that receives nods; returns an unsubscribe */
   onNod: (fn: () => void) => () => void;
   nodAt: number;
+  /** on-screen stand-ins for phones and hosted demos */
+  nudge: (delta: number) => void;
+  nod: () => void;
 };
 
 const LidContext = createContext<LidApi | null>(null);
@@ -132,6 +135,7 @@ export function LidProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let es: EventSource | null = null;
     let retry: ReturnType<typeof setTimeout>;
+    let online = false;
     const connect = () => {
       es = new EventSource("/api/lid");
       es.onmessage = (e) => {
@@ -139,10 +143,20 @@ export function LidProvider({ children }: { children: React.ReactNode }) {
         if (typeof msg.angle === "number") {
           setStatus((s) => (s === "keyboard" ? s : "live"));
           feed(msg.angle);
+        } else if (msg.error === "online") {
+          online = true;
+          es?.close();
+          setStatus("online");
+          if (steady.current === null) {
+            steady.current = 105;
+            setRaw(105);
+            setAngle(105);
+          }
         } else if (msg.error) setStatus((s) => (s === "keyboard" ? s : "no-sensor"));
       };
       es.onerror = () => {
         es?.close();
+        if (online) return;
         retry = setTimeout(connect, 1500);
       };
     };
@@ -153,17 +167,21 @@ export function LidProvider({ children }: { children: React.ReactNode }) {
     };
   }, [feed]);
 
+  const nudge = useCallback((delta: number) => {
+    setStatus((s) => (s === "online" ? s : "keyboard"));
+    const next = Math.max(0, Math.min(180, (steady.current ?? 105) + delta));
+    steady.current = next;
+    setRaw(next);
+    setAngle(next);
+  }, []);
+
   // Keyboard stand-in for rehearsing without a MacBook: arrows tilt, Enter nods.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement)?.closest("input, textarea")) return;
       if (e.key === "ArrowUp" || e.key === "ArrowDown") {
         e.preventDefault();
-        setStatus("keyboard");
-        const next = Math.max(0, Math.min(180, (steady.current ?? 105) + (e.key === "ArrowUp" ? 3 : -3)));
-        steady.current = next;
-        setRaw(next);
-        setAngle(next);
+        nudge(e.key === "ArrowUp" ? 3 : -3);
       } else if (e.key === "Enter") {
         e.preventDefault();
         fireNod();
@@ -171,7 +189,7 @@ export function LidProvider({ children }: { children: React.ReactNode }) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [fireNod]);
+  }, [fireNod, nudge]);
 
   const onNod = useCallback((fn: () => void) => {
     handlers.current.push(fn);
@@ -180,7 +198,7 @@ export function LidProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  return <LidContext.Provider value={{ angle, raw, status, onNod, nodAt }}>{children}</LidContext.Provider>;
+  return <LidContext.Provider value={{ angle, raw, status, onNod, nodAt, nudge, nod: fireNod }}>{children}</LidContext.Provider>;
 }
 
 /* ---------- mapping the hinge onto values ---------- */

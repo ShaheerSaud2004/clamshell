@@ -45,7 +45,15 @@ function stopIfIdle() {
   }, 5000);
 }
 
+const onMac = process.platform === "darwin" && !process.env.CLAMSHELL_ONLINE;
+
 export async function GET(request: Request) {
+  // A hosted copy runs on a server with no lid: say so once and keep the stream quiet.
+  if (!onMac) {
+    return new Response(`retry: 600000\ndata: {"error":"online"}\n\n`, {
+      headers: { "content-type": "text/event-stream", "cache-control": "no-store" },
+    });
+  }
   ensureSensor();
   const enc = new TextEncoder();
   let listener: Listener | null = null;

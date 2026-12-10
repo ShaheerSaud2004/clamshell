@@ -50,6 +50,31 @@ async function* fromOpenAI(p: Provider, text: string) {
   }
 }
 
+/* ---------- limits: best effort, per server instance. Each question is two calls. ---------- */
+
+const WINDOW = 10 * 60_000;
+const PER_IP_MAX = Number(process.env.CLAMSHELL_PER_USER_LIMIT ?? 12);
+const DAILY_MAX = Number(process.env.CLAMSHELL_DAILY_LIMIT ?? 60);
+const hits = new Map<string, number[]>();
+let day = { key: "", count: 0 };
+
+function allow(ip: string): string | null {
+  const now = Date.now();
+  const key = new Date(now).toISOString().slice(0, 10);
+  if (day.key !== key) day = { key, count: 0 };
+  if (day.count >= DAILY_MAX) return "Clamshell has answered all it can for today. Come back tomorrow, or run it on your own Mac.";
+  const recent = (hits.get(ip) ?? []).filter((t) => now - t < WINDOW);
+  if (recent.length >= PER_IP_MAX) {
+    hits.set(ip, recent);
+    return "That's a lot of questions. Give it a few minutes.";
+  }
+  recent.push(now);
+  hits.set(ip, recent);
+  if (hits.size > 5000) for (const [k, v] of hits) if (!v.some((t) => now - t < WINDOW)) hits.delete(k);
+  day.count++;
+  return null;
+}
+
 export async function GET() {
   const p = provider();
   return Response.json({ ready: !!p, provider: p?.name ?? null });
@@ -64,6 +89,10 @@ export async function POST(request: Request) {
   } catch {
     return Response.json({ message: "Send JSON." }, { status: 400 });
   }
+  const ip = (request.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || request.headers.get("x-real-ip") || "local";
+  const blocked = allow(ip);
+  if (blocked) return Response.json({ message: blocked }, { status: 429 });
+
   const ask = typeof body.request === "string" ? body.request.slice(0, 300).trim() : "";
   if (!ask) return Response.json({ message: "Ask something first." }, { status: 400 });
   const answers = Array.isArray(body.answers)
