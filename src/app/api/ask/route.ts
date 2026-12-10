@@ -1,6 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import OpenAI from "openai";
-import { systemPrompt, userText, type Answer } from "@/lib/prompt";
+import { systemPrompt, userText } from "@/lib/prompt";
 
 export const maxDuration = 60;
 
@@ -28,7 +28,7 @@ function friendly(err: unknown) {
 async function* fromAnthropic(p: Provider, text: string) {
   const stream = new Anthropic({ apiKey: p.key }).messages.stream({
     model: p.model,
-    max_tokens: 2000,
+    max_tokens: 3500,
     system: systemPrompt,
     messages: [{ role: "user", content: text }],
   });
@@ -50,11 +50,11 @@ async function* fromOpenAI(p: Provider, text: string) {
   }
 }
 
-/* ---------- limits: best effort, per server instance. Each question is two calls. ---------- */
+/* ---------- limits: best effort, per server instance ---------- */
 
 const WINDOW = 10 * 60_000;
-const PER_IP_MAX = Number(process.env.CLAMSHELL_PER_USER_LIMIT ?? 12);
-const DAILY_MAX = Number(process.env.CLAMSHELL_DAILY_LIMIT ?? 60);
+const PER_IP_MAX = Number(process.env.CLAMSHELL_PER_USER_LIMIT ?? 8);
+const DAILY_MAX = Number(process.env.CLAMSHELL_DAILY_LIMIT ?? 50);
 const hits = new Map<string, number[]>();
 let day = { key: "", count: 0 };
 
@@ -83,7 +83,7 @@ export async function GET() {
 export async function POST(request: Request) {
   const p = provider();
   if (!p) return Response.json({ message: "Add THESYS_API_KEY (or another model key) to .env.local and restart." }, { status: 503 });
-  let body: { request?: unknown; answers?: unknown };
+  let body: { request?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -95,11 +95,7 @@ export async function POST(request: Request) {
 
   const ask = typeof body.request === "string" ? body.request.slice(0, 300).trim() : "";
   if (!ask) return Response.json({ message: "Ask something first." }, { status: 400 });
-  const answers = Array.isArray(body.answers)
-    ? (body.answers as Answer[]).slice(0, 8).map((a) => ({ label: String(a?.label ?? "").slice(0, 120), value: String(a?.value ?? "").slice(0, 80) }))
-    : undefined;
-
-  const text = userText({ request: ask, answers });
+  const text = userText(ask);
   const source = p.kind === "anthropic" ? fromAnthropic(p, text) : fromOpenAI(p, text);
   const enc = new TextEncoder();
   return new Response(

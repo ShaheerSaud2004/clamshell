@@ -55,6 +55,32 @@ export function tick(pitch = 1) {
   o.stop(t + 0.06);
 }
 
+/** A cartoon spring: plays when the lid goes past upright into unhinged. */
+export function boing() {
+  const a = ctx();
+  if (!a) return;
+  const t = a.currentTime;
+  const o = a.createOscillator();
+  const lfo = a.createOscillator();
+  const depth = a.createGain();
+  const g = a.createGain();
+  o.type = "sine";
+  o.frequency.setValueAtTime(180, t);
+  o.frequency.exponentialRampToValueAtTime(520, t + 0.12);
+  o.frequency.exponentialRampToValueAtTime(140, t + 0.5);
+  lfo.frequency.value = 22;
+  depth.gain.value = 40;
+  lfo.connect(depth).connect(o.frequency);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.18, t + 0.02);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.55);
+  o.connect(g).connect(a.destination);
+  o.start(t);
+  lfo.start(t);
+  o.stop(t + 0.6);
+  lfo.stop(t + 0.6);
+}
+
 export function chime() {
   const a = ctx();
   if (!a) return;

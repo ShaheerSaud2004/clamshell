@@ -3,58 +3,32 @@
 import { defineComponent } from "@openuidev/lang-core";
 import { z } from "zod/v4";
 
-const Dial = defineComponent({
-  name: "Dial",
-  description:
-    "A number the user sets by opening or closing their laptop lid: wider open is higher. Use for anything on a scale (how hungry, how much time, budget, spice, mood, how many people). Keep the range small enough to aim at with a hinge: about 4 to 12 steps.",
-  props: z.object({
-    label: z.string().describe("The question, short: 'How hungry are you?'"),
-    min: z.number(),
-    max: z.number(),
-    step: z.number().describe("Distance between values. Choose it so there are 4 to 12 steps."),
-    unit: z.string().optional().describe("Shown after the number: 'min', '$', 'people'. Leave out for plain scales."),
-    lowLabel: z.string().optional().describe("Words for the low end: 'Peckish'"),
-    highLabel: z.string().optional().describe("Words for the high end: 'Starving'"),
-  }),
-  component: null,
-});
-
-const Pick = defineComponent({
-  name: "Pick",
-  description:
-    "One choice from 2 to 5 options, picked by tilting the lid: options are laid along the hinge's arc, nearly closed is the first option and wide open is the last. Order options so that order means something (cheap to fancy, calm to wild, near to far).",
-  props: z.object({
-    label: z.string().describe("The question, short."),
-    options: z.array(z.object({ label: z.string().describe("1 to 3 words"), hint: z.string().optional().describe("Up to 6 words") })),
-  }),
-  component: null,
-});
-
-const YesNo = defineComponent({
-  name: "YesNo",
-  description: "A yes or no question. Lowering the lid past upright means no, raising it means yes.",
-  props: z.object({
-    label: z.string(),
-    yes: z.string().optional().describe("Label for yes, if better than 'Yes'"),
-    no: z.string().optional().describe("Label for no, if better than 'No'"),
-  }),
-  component: null,
-});
+/* ---------- pieces an answer is built from ---------- */
 
 const Card = defineComponent({
   name: "Card",
-  description: "The heart of an answer: a title and a short body. Use one big Card for the main answer.",
+  description: "A headline answer: a title and a short body. The main answer of a level is usually one Card.",
   props: z.object({
     title: z.string(),
-    body: z.string().describe("2 to 4 sentences, concrete."),
-    tag: z.string().optional().describe("Tiny label above the title: 'Tonight', 'Your pick'"),
+    body: z.string().describe("1 to 4 sentences, concrete."),
+    tag: z.string().optional().describe("Tiny label above the title: 'The plan', 'Short version'"),
+  }),
+  component: null,
+});
+
+const Grid = defineComponent({
+  name: "Grid",
+  description: "2 to 6 small cards side by side: days of a trip, options compared, parts of an idea.",
+  props: z.object({
+    title: z.string(),
+    items: z.array(z.object({ title: z.string().describe("1 to 4 words"), body: z.string().describe("Up to 18 words"), tag: z.string().optional() })),
   }),
   component: null,
 });
 
 const Steps = defineComponent({
   name: "Steps",
-  description: "An ordered plan or recipe. The user walks through it with the lid: each nod moves to the next step.",
+  description: "An ordered plan, recipe or method.",
   props: z.object({
     title: z.string(),
     items: z.array(z.string()).describe("3 to 7 short imperative steps"),
@@ -65,29 +39,65 @@ const Steps = defineComponent({
 const Stats = defineComponent({
   name: "Stats",
   description: "2 to 4 key numbers or facts side by side.",
-  props: z.object({ items: z.array(z.object({ label: z.string(), value: z.string() })) }),
+  props: z.object({ items: z.array(z.object({ label: z.string(), value: z.string().describe("Short: '¥15,000', '3 hrs', 'Low'") })) }),
   component: null,
 });
 
 const Note = defineComponent({
   name: "Note",
-  description: "One line of extra context or a gentle caveat.",
+  description: "One line of extra context or a caveat.",
   props: z.object({ text: z.string() }),
   component: null,
 });
 
-const Screen = defineComponent({
-  name: "Screen",
-  description:
-    "The root. A question screen holds 2 to 4 lid controls (Dial, Pick, YesNo) in the order they should be answered. An answer screen holds Card first, then Steps, Stats or Note as needed, and no controls.",
+const PIECES = [Card.ref, Grid.ref, Steps.ref, Stats.ref, Note.ref];
+
+/* ---------- the four levels the hinge moves between ---------- */
+
+const Tldr = defineComponent({
+  name: "Tldr",
+  description: "Lid nearly shut. The whole answer as one line, the thing to remember if you read nothing else.",
   props: z.object({
-    title: z.string().describe("3 to 6 words"),
-    intro: z.string().describe("One sentence"),
-    children: z.array(z.union([Dial.ref, Pick.ref, YesNo.ref, Card.ref, Steps.ref, Stats.ref, Note.ref])),
+    line: z.string().describe("At most 12 words. The actual answer, not a summary of the question."),
+    emoji: z.string().optional().describe("One emoji that fits"),
   }),
   component: null,
 });
 
-export const defs = [Screen, Dial, Pick, YesNo, Card, Steps, Stats, Note];
-export const ROOT = "Screen";
-export const CONTROLS = ["Dial", "Pick", "YesNo"] as const;
+const Brief = defineComponent({
+  name: "Brief",
+  description: "Lid half open. The short version: one Card, optionally followed by Stats.",
+  props: z.object({ children: z.array(z.union([Card.ref, Stats.ref])) }),
+  component: null,
+});
+
+const Full = defineComponent({
+  name: "Full",
+  description: "Lid open at a normal working angle. The complete, genuinely useful answer: 4 to 6 pieces, starting with a Card.",
+  props: z.object({ children: z.array(z.union(PIECES)) }),
+  component: null,
+});
+
+const Unhinged = defineComponent({
+  name: "Unhinged",
+  description:
+    "Lid pushed all the way back. The same question answered by an unhinged version of you: surreal, chaotic and funny, but harmless and still about the request. 2 to 4 pieces.",
+  props: z.object({ children: z.array(z.union(PIECES)) }),
+  component: null,
+});
+
+const Zoom = defineComponent({
+  name: "Zoom",
+  description: "The root. One answer at four levels of detail; the angle of the user's laptop lid picks which one they see.",
+  props: z.object({
+    title: z.string().describe("2 to 5 words"),
+    tldr: Tldr.ref,
+    brief: Brief.ref,
+    full: Full.ref,
+    unhinged: Unhinged.ref,
+  }),
+  component: null,
+});
+
+export const defs = [Zoom, Tldr, Brief, Full, Unhinged, Card, Grid, Steps, Stats, Note];
+export const ROOT = "Zoom";

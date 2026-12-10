@@ -1,228 +1,172 @@
 "use client";
 
-import { useIsStreaming, type ComponentRenderProps } from "@openuidev/react-lang";
-import { motion } from "framer-motion";
-import { Check } from "lucide-react";
-import { useEffect, useRef } from "react";
-import { band, fraction, tick, useLid } from "@/lib/lid";
-import { useSession } from "@/lib/session";
+import { type ComponentRenderProps } from "@openuidev/react-lang";
+import { AnimatePresence, motion } from "framer-motion";
+import { LEVELS, useLevel, useWild, WildContext, type Level } from "@/lib/level";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type P<T> = ComponentRenderProps<T> & { statementId?: string; renderNode: (n: any) => React.ReactNode };
 
 const cx = (...p: (string | false | null | undefined)[]) => p.filter(Boolean).join(" ");
 
-/* ---------- shared control shell ---------- */
+/* ---------- the root: one answer, four zoom levels, the hinge picks ---------- */
 
-function useControl(id: string | undefined, label: string, valueOf: (angle: number) => string) {
-  const { activeId, answers, register } = useSession();
-  const { angle } = useLid();
-  const key = id ?? label;
-  const active = activeId === key;
-  const done = answers[key];
-  const latest = useRef<number | null>(angle);
-  latest.current = angle;
-  const fn = useRef(valueOf);
-  fn.current = valueOf;
-  useEffect(() => {
-    register(key, { label, read: () => (latest.current === null ? null : fn.current(latest.current)) });
-  }, [key, label, register]);
-  return { active, done, angle };
-}
+const ORDER: Level[] = ["tldr", "brief", "full", "unhinged"];
 
-function Shell({ label, active, done, children }: { label: string; active: boolean; done?: string; children: React.ReactNode }) {
-  const box = useRef<HTMLDivElement>(null);
-  // Keep the question being answered on screen (phones stack it below the hinge drawing).
-  useEffect(() => {
-    if (!active || !box.current) return;
-    const t = setTimeout(() => {
-      const r = box.current?.getBoundingClientRect();
-      if (r && (r.top < 0 || r.bottom > window.innerHeight - 110)) box.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-    }, 250);
-    return () => clearTimeout(t);
-  }, [active]);
-  if (done)
-    return (
-      <motion.div layout className="glass flex items-center gap-3 rounded-2xl px-4 py-3">
-        <span className="glass-amber grid size-6 shrink-0 place-items-center rounded-full">
-          <Check size={14} strokeWidth={3} />
-        </span>
-        <span className="min-w-0 flex-1 truncate text-cream/70">{label}</span>
-        <span className="font-serif text-2xl text-cream">{done}</span>
-      </motion.div>
-    );
+export function ZoomBlock({ props, renderNode }: P<{ title: string } & Partial<Record<Level, unknown>>>) {
+  const level = useLevel();
+  const node = props[level];
+  const rendered = node ? renderNode(node) : null;
+  const depth = ORDER.indexOf(level);
   return (
-    <motion.div
-      ref={box}
-      layout
-      animate={{ opacity: active ? 1 : 0.35, scale: active ? 1 : 0.985 }}
-      className={cx("rounded-[1.75rem] p-6", active ? "glass-strong" : "glass")}
-    >
-      <p className="text-lg font-medium text-cream/90">{label}</p>
-      {children}
-      {active ? (
-        <p className="mt-5 flex items-center justify-between text-xs uppercase tracking-[0.18em] text-cream/40">
-          <span>← close</span>
-          <span className="text-amber/80">nod to confirm</span>
-          <span>open →</span>
-        </p>
-      ) : null}
-    </motion.div>
-  );
-}
-
-/* ---------- Dial ---------- */
-
-type DialProps = { label: string; min: number; max: number; step: number; unit?: string; lowLabel?: string; highLabel?: string };
-
-function dialValue(props: DialProps, angle: number) {
-  const step = props.step > 0 ? props.step : 1;
-  const count = Math.max(1, Math.round((props.max - props.min) / step));
-  const i = Math.round(fraction(angle) * count);
-  return { i, count, value: +(props.min + i * step).toFixed(2) };
-}
-
-const fmt = (v: number, unit?: string) => (unit === "$" ? `$${v}` : unit ? `${v} ${unit}` : `${v}`);
-
-export function DialBlock({ props, statementId }: P<DialProps>) {
-  const ok = typeof props.min === "number" && typeof props.max === "number";
-  const { active, done, angle } = useControl(statementId, props.label ?? "", (a) => (ok ? fmt(dialValue(props, a).value, props.unit) : ""));
-  const v = ok && angle !== null ? dialValue(props, angle) : null;
-  const shown = active ? v : null;
-  const prev = useRef<number | null>(null);
-  useEffect(() => {
-    if (active && shown && prev.current !== null && prev.current !== shown.value) tick(0.8 + shown.i / Math.max(1, shown.count) * 0.6);
-    prev.current = shown?.value ?? null;
-  }, [active, shown?.value, shown?.i, shown?.count, shown]);
-
-  return (
-    <Shell label={props.label ?? ""} active={active} done={done}>
-      <div className="mt-4 flex items-end justify-between gap-4">
-        <motion.span key={shown?.value ?? "x"} initial={{ y: 6, opacity: 0.4 }} animate={{ y: 0, opacity: 1 }} className="font-serif text-7xl leading-none text-cream tabular-nums">
-          {shown ? fmt(shown.value, props.unit) : ok ? `${fmt(props.min, props.unit)}–${fmt(props.max, props.unit)}` : "…"}
-        </motion.span>
+    <div>
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+        <h2 className="font-serif text-4xl leading-none text-cream sm:text-6xl">{props.title}</h2>
+        <LevelMeter level={level} />
       </div>
-      <div className="relative mt-6 h-10">
-        <div className="absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-white/10 shadow-[inset_0_1px_2px_rgb(0_0_0/0.4)]" />
-        {v
-          ? Array.from({ length: v.count + 1 }, (_, i) => (
-              <span
-                key={i}
-                className={cx("absolute top-1/2 h-3 w-px -translate-y-1/2", active && shown && i <= shown.i ? "bg-amber" : "bg-white/25")}
-                style={{ left: `${(i / v.count) * 100}%` }}
-              />
-            ))
-          : null}
-        {active && shown ? (
-          <motion.span
-            className="glass-amber absolute top-1/2 size-7 -translate-x-1/2 -translate-y-1/2 rounded-full"
-            animate={{ left: `${(shown.i / shown.count) * 100}%` }}
-            transition={{ type: "spring", stiffness: 500, damping: 35 }}
-          />
-        ) : null}
-      </div>
-      <div className="flex justify-between text-sm text-cream/50">
-        <span>{props.lowLabel}</span>
-        <span>{props.highLabel}</span>
-      </div>
-    </Shell>
-  );
-}
-
-/* ---------- Pick and YesNo share the band picker ---------- */
-
-function Bands({ label, options, statementId, big }: { label: string; options: { label: string; hint?: string }[]; statementId?: string; big?: boolean }) {
-  const current = useRef<number | null>(null);
-  const pick = (a: number) => band(a, options.length, current.current);
-  const { active, done, angle } = useControl(statementId, label, (a) => options[pick(a)]?.label ?? "");
-  const i = active && angle !== null && options.length ? pick(angle) : null;
-  useEffect(() => {
-    if (i !== null && current.current !== null && current.current !== i) tick(0.9 + (i / Math.max(1, options.length - 1)) * 0.5);
-    current.current = i;
-  }, [i, options.length]);
-
-  return (
-    <Shell label={label} active={active} done={done}>
-      <div className="mt-5 grid gap-2" style={{ gridTemplateColumns: `repeat(${Math.max(1, options.length)}, minmax(0, 1fr))` }}>
-        {options.map((o, k) => (
+      <div style={{ perspective: 1400 }}>
+        <AnimatePresence mode="wait" initial={false}>
           <motion.div
-            key={k}
-            animate={{ y: i === k ? -4 : 0 }}
-            className={cx(
-              "rounded-2xl px-3 text-center transition-colors",
-              big ? "py-7" : "py-4",
-              i === k ? "glass-amber" : "glass text-cream/75",
-            )}
+            key={level}
+            initial={{ opacity: 0, rotateX: 14, y: 18, scale: 0.97, filter: "blur(10px)" }}
+            animate={{ opacity: 1, rotateX: 0, y: 0, scale: 1, filter: "blur(0px)" }}
+            exit={{ opacity: 0, rotateX: -14, y: -12, scale: 0.97, filter: "blur(10px)" }}
+            transition={{ duration: 0.32, ease: [0.2, 0.8, 0.2, 1] }}
+            style={{ transformOrigin: "50% 100%" }}
+            data-depth={depth}
           >
-            <p className={cx("font-serif leading-tight", big ? "text-4xl" : "text-2xl")}>{o.label}</p>
-            {o.hint ? <p className={cx("mt-1 text-xs", i === k ? "text-ink/70" : "text-cream/40")}>{o.hint}</p> : null}
+            {rendered ?? <Unfolding label={LEVELS[depth].label} />}
           </motion.div>
-        ))}
+        </AnimatePresence>
       </div>
-    </Shell>
+    </div>
   );
 }
 
-export function PickBlock({ props, statementId }: P<{ label: string; options: { label: string; hint?: string }[] }>) {
-  const options = (props.options ?? []).filter((o) => o && o.label);
-  return <Bands label={props.label ?? ""} options={options} statementId={statementId} />;
+function LevelMeter({ level }: { level: Level }) {
+  return (
+    <div className="glass flex gap-1 rounded-full p-1">
+      {LEVELS.map((l) => (
+        <span
+          key={l.id}
+          className={cx(
+            "rounded-full px-3 py-1.5 text-xs font-semibold transition-colors sm:px-4 sm:text-sm",
+            l.id === level ? (l.id === "unhinged" ? "glass-wild" : "glass-amber") : "text-cream/45",
+          )}
+        >
+          {l.label}
+        </span>
+      ))}
+    </div>
+  );
 }
 
-export function YesNoBlock({ props, statementId }: P<{ label: string; yes?: string; no?: string }>) {
-  return <Bands big label={props.label ?? ""} options={[{ label: props.no || "No" }, { label: props.yes || "Yes" }]} statementId={statementId} />;
+function Unfolding({ label }: { label: string }) {
+  return (
+    <div className="glass flex items-center gap-3 rounded-[1.75rem] p-6 text-cream/60">
+      <span className="flex gap-1">
+        {[0, 1, 2].map((i) => (
+          <motion.span key={i} className="size-2 rounded-full bg-amber" animate={{ opacity: [0.2, 1, 0.2] }} transition={{ duration: 1, repeat: Infinity, delay: i * 0.15 }} />
+        ))}
+      </span>
+      Writing the {label} version…
+    </div>
+  );
 }
 
-/* ---------- answer pieces ---------- */
+/* ---------- the levels ---------- */
+
+export function TldrBlock({ props }: P<{ line: string; emoji?: string }>) {
+  return (
+    <div className="flex min-h-[46vh] flex-col items-center justify-center px-2 text-center">
+      {props.emoji ? (
+        <motion.span initial={{ scale: 0.6, rotate: -12 }} animate={{ scale: 1, rotate: 0 }} className="text-7xl sm:text-8xl">
+          {props.emoji}
+        </motion.span>
+      ) : null}
+      <p className="mt-6 max-w-3xl font-serif text-4xl leading-[1.05] text-cream sm:text-6xl">{props.line}</p>
+      <p className="mt-6 text-xs uppercase tracking-[0.3em] text-amber/80">That&apos;s it. That&apos;s the answer.</p>
+    </div>
+  );
+}
+
+export function BriefBlock({ props, renderNode }: P<{ children: unknown[] }>) {
+  return <div className="mx-auto grid max-w-3xl gap-4">{renderNode(props.children)}</div>;
+}
+
+export function FullBlock({ props, renderNode }: P<{ children: unknown[] }>) {
+  return <div className="grid gap-4">{renderNode(props.children)}</div>;
+}
+
+export function UnhingedBlock({ props, renderNode }: P<{ children: unknown[] }>) {
+  return (
+    <WildContext.Provider value={true}>
+      <motion.div className="grid gap-5" animate={{ rotate: [-0.6, 0.6, -0.6] }} transition={{ duration: 2.4, repeat: Infinity, ease: "easeInOut" }}>
+        {renderNode(props.children)}
+      </motion.div>
+    </WildContext.Provider>
+  );
+}
+
+/* ---------- pieces ---------- */
 
 export function CardBlock({ props }: P<{ title: string; body: string; tag?: string }>) {
+  const wild = useWild();
   return (
-    <div className="glass-cream rounded-[1.75rem] p-7">
-      {props.tag ? <p className="text-xs font-semibold uppercase tracking-[0.2em] text-ink/50">{props.tag}</p> : null}
-      <p className="mt-1 font-serif text-5xl leading-[1.02]">{props.title}</p>
-      <p className="mt-3 text-lg leading-relaxed text-ink/75">{props.body}</p>
+    <div className={cx("rounded-[1.75rem] p-7", wild ? "glass-wild -rotate-1" : "glass-cream")}>
+      {props.tag ? <p className={cx("text-xs font-semibold uppercase tracking-[0.2em]", wild ? "text-white/70" : "text-ink/50")}>{props.tag}</p> : null}
+      <p className="mt-1 font-serif text-4xl leading-[1.02] sm:text-5xl">{props.title}</p>
+      <p className={cx("mt-3 text-lg leading-relaxed", wild ? "text-white/90" : "text-ink/75")}>{props.body}</p>
+    </div>
+  );
+}
+
+export function GridBlock({ props }: P<{ title: string; items: { title: string; body: string; tag?: string }[] }>) {
+  const wild = useWild();
+  const items = (props.items ?? []).filter((i) => i && i.title);
+  return (
+    <div className="glass rounded-[1.75rem] p-6">
+      <p className="text-lg font-medium text-cream/90">{props.title}</p>
+      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {items.map((it, k) => (
+          <div key={k} className={cx("rounded-2xl p-4", wild ? "glass-wild" : "glass")} style={wild ? { rotate: `${k % 2 ? 1.5 : -1.5}deg` } : undefined}>
+            {it.tag ? <p className="text-[0.65rem] font-semibold uppercase tracking-[0.2em] text-amber">{it.tag}</p> : null}
+            <p className="font-serif text-xl text-cream">{it.title}</p>
+            <p className="mt-1 text-sm leading-snug text-cream/65">{it.body}</p>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
 
 export function StepsBlock({ props }: P<{ title: string; items: string[] }>) {
-  const { step, phase } = useSession();
+  const wild = useWild();
   const items = (props.items ?? []).filter(Boolean);
-  const streaming = useIsStreaming();
-  const live = phase === "answer" && !streaming;
   return (
-    <div className="glass rounded-[1.75rem] p-6">
-      <div className="flex items-baseline justify-between">
-        <p className="text-lg font-medium text-cream/90">{props.title}</p>
-        {live ? <p className="text-sm text-cream/40">{Math.min(step + 1, items.length)} of {items.length} · nod for next</p> : null}
-      </div>
+    <div className={cx("rounded-[1.75rem] p-6", wild ? "glass rotate-1" : "glass")}>
+      <p className="text-lg font-medium text-cream/90">{props.title}</p>
       <ol className="mt-4 grid gap-2">
-        {items.map((s, k) => {
-          const now = live && k === step;
-          const past = live && k < step;
-          return (
-            <motion.li
-              key={k}
-              animate={{ opacity: live && !now ? (past ? 0.35 : 0.5) : 1, x: now ? 6 : 0 }}
-              className={cx("flex gap-4 rounded-2xl px-4 py-3", now ? "glass-amber" : "text-cream/85")}
-            >
-              <span className={cx("font-serif text-2xl leading-none tabular-nums", now ? "text-ink/60" : "text-amber")}>{past ? "✓" : k + 1}</span>
-              <span className={cx("leading-snug", now && "text-lg font-medium")}>{s}</span>
-            </motion.li>
-          );
-        })}
+        {items.map((s, k) => (
+          <li key={k} className="flex gap-4 rounded-2xl px-2 py-1.5 text-cream/85">
+            <span className={cx("num w-6 text-2xl leading-none", wild ? "text-fuchsia-300" : "text-amber")}>{k + 1}</span>
+            <span className="leading-snug">{s}</span>
+          </li>
+        ))}
       </ol>
     </div>
   );
 }
 
 export function StatsBlock({ props }: P<{ items: { label: string; value: string }[] }>) {
+  const wild = useWild();
   const items = (props.items ?? []).filter((s) => s && s.label);
   return (
     <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${Math.max(1, items.length)}, minmax(0, 1fr))` }}>
       {items.map((s, k) => (
-        <div key={k} className="glass rounded-2xl px-4 py-3">
-          <p className="text-xs uppercase tracking-[0.16em] text-cream/40">{s.label}</p>
-          <p className="mt-1 font-serif text-3xl text-cream">{s.value}</p>
+        <div key={k} className={cx("rounded-2xl px-4 py-3", wild ? "glass-wild" : "glass")}>
+          <p className="text-xs uppercase tracking-[0.16em] text-cream/50">{s.label}</p>
+          <p className="num mt-1 text-2xl text-cream sm:text-3xl">{s.value}</p>
         </div>
       ))}
     </div>
@@ -231,16 +175,4 @@ export function StatsBlock({ props }: P<{ items: { label: string; value: string 
 
 export function NoteBlock({ props }: P<{ text: string }>) {
   return <p className="px-2 text-cream/55">{props.text}</p>;
-}
-
-export function ScreenBlock({ props, renderNode }: P<{ title: string; intro: string; children: unknown[] }>) {
-  return (
-    <div className="grid gap-4">
-      <div className="mb-2">
-        <h2 className="font-serif text-5xl leading-none text-cream sm:text-6xl">{props.title}</h2>
-        {props.intro ? <p className="mt-3 text-lg text-cream/60">{props.intro}</p> : null}
-      </div>
-      {renderNode(props.children)}
-    </div>
-  );
 }
