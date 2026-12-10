@@ -1,24 +1,28 @@
 # Clamshell
 
-**Ask anything. Answer with your lid.**
+**Your MacBook's lid is the zoom. Close it for the TL;DR. Open it for everything. Push it all the way back and it goes unhinged.**
 
 **Try it online:** https://web-production-a01fb379.up.railway.app (a server can't feel your lid, so the online copy uses ↑ ↓ and Enter, or on-screen buttons on a phone. For the real hinge, run it on your MacBook as below.)
 
-A Wildcard entry for Burn the Chat. You ask a question, the model answers with an interface written in OpenUI Lang, and every control on that interface is driven by the hinge of your MacBook:
+A Wildcard entry for Burn the Chat. Ask anything and the model writes one answer four ways, as a single OpenUI Lang program. The angle of your laptop's lid picks which one you see, live:
 
-- **Dial**: a number. Open the lid wider for more, close it for less.
-- **Pick**: 2 to 5 options laid along the hinge's arc, nearly closed is the first, wide open is the last.
-- **YesNo**: lower than upright is no, higher is yes.
-- **Nod** (dip the lid about 15° and bring it back) confirms. On the answer screen, each nod walks you to the next step.
+| Lid | Level | What you get |
+| --- | --- | --- |
+| Nearly shut (under 55°) | **TL;DR** | One line. The thing to remember. |
+| Half open (55–85°) | **Brief** | One card and the key numbers. |
+| Open (85–130°) | **Full** | The complete answer: plans, grids, steps, stats. |
+| Pushed back (130°+) | **Unhinged** | The same question, answered by a version of the model that has lost it. |
 
-The model does both halves: it designs the question screen for your request, then turns your lid answers into a result screen.
+Closing your laptop is already how you stop dealing with something. Here it's how you get the short version.
+
+Tilt to pick a preset and **nod** (dip the lid about 15° and bring it back) to ask; nod again for a new question.
 
 ## How it works
 
 - `sensor/lid.swift` reads the lid-angle sensor (an Apple SPU HID device, vendor `0x05AC`, product `0x8104`, usage page `0x20`, usage `0x8A`) about 60 times a second.
 - `src/app/api/lid/route.ts` runs it and streams angles to the page over server-sent events.
-- `src/lib/lid.tsx` turns angles into aiming (only slow movement changes a value, so a nod never disturbs one), nod detection and little hinge clicks.
-- `src/lib/defs.ts` holds the OpenUI component contracts; `src/app/api/ask/route.ts` streams the model's OpenUI Lang; `@openuidev/react-lang` renders it.
+- `src/lib/lid.tsx` turns angles into a steady reading (a quick nod never changes the level), nod detection and hinge sounds; `src/lib/level.tsx` maps the angle to a level.
+- `src/lib/defs.ts` holds the OpenUI component contracts: a `Zoom` root with `Tldr`, `Brief`, `Full` and `Unhinged` levels built from `Card`, `Grid`, `Steps`, `Stats` and `Note`; `src/app/api/ask/route.ts` streams the model's OpenUI Lang; `@openuidev/react-lang` renders it.
 
 ## Run it
 

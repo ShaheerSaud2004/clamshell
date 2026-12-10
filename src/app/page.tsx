@@ -37,7 +37,7 @@ function Hinge({ angle, level, size = 240 }: { angle: number | null; level: Leve
         const p = at(from, r);
         const q = at(to, r);
         const on = l.id === level;
-        const color = l.id === "unhinged" ? "hsl(305 90% 62%)" : "var(--color-amber)";
+        const color = l.id === "unhinged" ? "#ab7df8" : "var(--color-amber)";
         return (
           <g key={l.id}>
             <path d={`M ${p.x} ${p.y} A ${r} ${r} 0 0 1 ${q.x} ${q.y}`} fill="none" stroke={color} strokeOpacity={on ? 1 : 0.25} strokeWidth={on ? 9 : 6} strokeLinecap="round" />
@@ -51,57 +51,42 @@ function Hinge({ angle, level, size = 240 }: { angle: number | null; level: Leve
   );
 }
 
-/* ---------- the backdrop: colour that swings with the hinge ---------- */
+/* ---------- the backdrop: flat canvas, a purple wash when unhinged ---------- */
+
+/** A star field, placed on the client so server and browser markup agree. */
+function Stars() {
+  const [stars, setStars] = useState<{ x: number; y: number; r: number; d: number; t: number }[]>([]);
+  useEffect(() => {
+    let seed = 7;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    setStars(Array.from({ length: 140 }, () => ({ x: rnd() * 100, y: rnd() * 100, r: 0.5 + rnd() * 1.3, d: rnd() * 6, t: 3 + rnd() * 5 })));
+  }, []);
+  return (
+    <div className="absolute inset-0">
+      {stars.map((st, k) => (
+        <span
+          key={k}
+          className="star"
+          style={{ left: `${st.x}%`, top: `${st.y}%`, width: st.r * 2, height: st.r * 2, animationDelay: `${st.d}s`, animationDuration: `${st.t}s` }}
+        />
+      ))}
+    </div>
+  );
+}
 
 function Backdrop({ angle, wild }: { angle: number | null; wild: boolean }) {
-  const f = angle === null ? 0.5 : Math.max(0, Math.min(1, (angle - 60) / 90));
-  const spring = { type: "spring", stiffness: 40, damping: 18 } as const;
-  const glow = (c: string) => `radial-gradient(closest-side, ${c}, transparent)`;
+  // 0 when the lid is nearly shut, 1 when it's wide open
+  const f = angle === null ? 0.6 : Math.max(0, Math.min(1, (angle - 40) / 100));
+  const spring = { type: "spring", stiffness: 60, damping: 20 } as const;
   return (
-    <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-black">
-      {/* the orange light behind the glass; it swings as the lid opens */}
-      <motion.div
-        className="absolute left-[-20vw] top-[5vh] h-[55vh] w-[90vw] rounded-full blur-[60px]"
-        style={{ background: glow("hsl(25 100% 52%)"), rotate: -18 }}
-        animate={{ x: `${f * 40}vw`, y: `${(1 - f) * 25}vh`, opacity: 0.85 + f * 0.15 }}
-        transition={spring}
-      />
-      <motion.div
-        className="absolute right-[-25vw] top-[35vh] h-[50vh] w-[80vw] rounded-full blur-[70px]"
-        style={{ background: glow("hsl(18 95% 45%)"), rotate: -12 }}
-        animate={{ x: `${-f * 30}vw`, y: `${-f * 15}vh`, opacity: 0.7 + (1 - f) * 0.3 }}
-        transition={spring}
-      />
-      <motion.div
-        className="absolute left-[30vw] top-[55vh] h-[40vh] w-[50vw] rounded-full blur-[80px]"
-        style={{ background: glow("hsl(32 100% 55%)") }}
-        animate={{ x: ["0vw", "8vw", "0vw"], opacity: [0.55, 0.75, 0.55] }}
-        transition={{ duration: 12, repeat: Infinity, ease: "easeInOut" }}
-      />
-      {/* unhinged: the light turns magenta and violet */}
-      <motion.div className="absolute inset-0" animate={{ opacity: wild ? 1 : 0 }} transition={{ duration: 0.4 }}>
-        <motion.div
-          className="absolute left-[-10vw] top-[0vh] h-[60vh] w-[80vw] rounded-full blur-[60px]"
-          style={{ background: glow("hsl(305 95% 55%)") }}
-          animate={wild ? { x: ["0vw", "20vw", "0vw"], rotate: [0, 25, 0] } : {}}
-          transition={{ duration: 3, repeat: Infinity, ease: "easeInOut" }}
-        />
-        <motion.div
-          className="absolute right-[-10vw] top-[30vh] h-[60vh] w-[70vw] rounded-full blur-[70px]"
-          style={{ background: glow("hsl(265 90% 55%)") }}
-          animate={wild ? { y: ["0vh", "-15vh", "0vh"] } : {}}
-          transition={{ duration: 2.2, repeat: Infinity, ease: "easeInOut" }}
-        />
-        <div className="absolute bottom-[-10vh] left-[20vw] h-[40vh] w-[50vw] rounded-full blur-[80px]" style={{ background: glow("hsl(195 95% 50%)") }} />
-      </motion.div>
-      {/* black falloff toward the edges, as in the reference */}
-      <div className="absolute inset-0 bg-[radial-gradient(130%_100%_at_50%_45%,transparent_50%,#000_100%)]" />
-      <div className="flutes">
-        {Array.from({ length: 16 }, (_, i) => (
-          <span key={i} />
-        ))}
-      </div>
-      <div className="grain" />
+    <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-[radial-gradient(120%_80%_at_50%_0%,#0f1b33_0%,#0d1117_55%,#010409_100%)]">
+      <Stars />
+      {/* drifting light along the top, like a launch page */}
+      <div className={`aurora aurora-a ${wild ? "aurora-wild" : ""}`} />
+      <div className={`aurora aurora-b ${wild ? "aurora-wild" : ""}`} />
+      <div className="dots" />
+      {/* the horizon: a planet's edge that rises as the lid opens */}
+      <motion.div className={`horizon ${wild ? "horizon-wild" : ""}`} animate={{ y: `${(1 - f) * 26}vh` }} transition={spring} />
     </div>
   );
 }
@@ -211,35 +196,45 @@ function App() {
 
   const wild = phase === "answer" && level === "unhinged";
   const statusText =
-    status === "live" ? "Live hinge" : status === "keyboard" ? "Keyboard stand-in: ↑ ↓ and Enter" : status === "no-sensor" ? "No lid sensor: use ↑ ↓ and Enter" : status === "online" ? "Online demo: ↑ ↓ and Enter" : "Finding the hinge…";
+    status === "live" ? "Live hinge" : status === "keyboard" ? "Keyboard: ↑ ↓ Enter" : status === "no-sensor" ? "No sensor: ↑ ↓ Enter" : status === "online" ? "Online demo" : "Finding the hinge…";
   const levelInfo = LEVELS.find((l) => l.id === level)!;
 
   return (
     <div className="relative min-h-screen">
       <Backdrop angle={raw} wild={wild} />
-      <header className="mx-auto flex max-w-6xl items-center gap-4 px-6 py-5">
-        <button onClick={home} className="font-serif text-3xl tracking-tight text-cream">
-          Clam<span className="text-amber">shell</span>
-        </button>
-        <div className="flex-1" />
-        <span className={`chip ${status === "live" ? "chip-live" : ""}`}>
-          <span className="dot" /> {statusText}
-        </span>
+      <header className="sticky top-0 z-30 mb-8 border-b border-[var(--border-muted)] bg-[rgb(1_4_9/0.7)] backdrop-blur-md">
+        <div className="mx-auto flex max-w-6xl items-center gap-3 px-6 py-3.5">
+          <button onClick={home} className="flex items-center gap-2 text-cream">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden>
+              <path d="M3 18h18" />
+              <path d="M6 18 9 5.5h11" />
+            </svg>
+            <span className="text-base font-semibold">clamshell</span>
+          </button>
+          <span className="text-muted">/</span>
+          <span className="text-muted">{phase === "home" ? "ask" : "answer"}</span>
+          <div className="flex-1" />
+          <span className={`chip whitespace-nowrap ${status === "live" ? "chip-live" : ""}`}>
+            <span className="dot" /> {statusText}
+          </span>
+        </div>
       </header>
 
-      <main className={`mx-auto grid max-w-6xl gap-10 px-6 lg:grid-cols-[280px_minmax(0,1fr)] ${standIn ? "pb-36" : "pb-16"}`}>
-        <aside className="lg:sticky lg:top-8 lg:self-start">
-          <div className="glass rounded-[2rem] p-5">
-            <Hinge angle={raw} level={phase === "answer" ? level : null} />
-            <div className="mt-1 flex items-baseline justify-between">
-              <p className="font-serif text-6xl leading-none text-cream tabular-nums">{raw ?? "—"}°</p>
-              {phase === "answer" ? <p className={`text-sm font-semibold ${wild ? "text-fuchsia-300" : "text-amber"}`}>{levelInfo.label}</p> : null}
+      <main className={`mx-auto grid max-w-6xl gap-8 px-6 lg:grid-cols-[280px_minmax(0,1fr)] ${standIn ? "pb-36" : "pb-16"}`}>
+        <aside className="rise lg:sticky lg:top-20 lg:self-start">
+          <div className="glass flex items-center gap-4 rounded-md p-3 lg:block lg:p-4">
+            <div className="w-32 shrink-0 lg:w-full">
+              <Hinge angle={raw} level={phase === "answer" ? level : null} />
             </div>
-            <ul className="mt-4 grid gap-1 text-sm">
+            <div className="flex flex-1 items-baseline justify-between gap-2 lg:mt-1">
+              <p className="font-serif text-4xl leading-none text-cream tabular-nums lg:text-5xl">{raw ?? "—"}°</p>
+              {phase === "answer" ? <p className={`text-sm font-semibold ${wild ? "text-[#d2a8ff]" : "text-amber"}`}>{levelInfo.label}</p> : null}
+            </div>
+            <ul className="mt-4 hidden gap-1 text-sm lg:grid">
               {[...LEVELS].reverse().map((l) => {
                 const on = phase === "answer" && l.id === level;
                 return (
-                  <li key={l.id} className={`flex justify-between rounded-lg px-2 py-1 ${on ? (l.id === "unhinged" ? "glass-wild" : "glass-amber") : "text-cream/50"}`}>
+                  <li key={l.id} className={`flex justify-between rounded-md px-2 py-1 ${on ? (l.id === "unhinged" ? "glass-wild" : "glass-amber") : "text-cream/50"}`}>
                     <span className="font-semibold">{l.label}</span>
                     <span className="num text-xs opacity-80">{l.id === "tldr" ? `under ${l.to}°` : l.id === "unhinged" ? `${l.from}°+` : `${l.from}–${l.to}°`}</span>
                   </li>
@@ -247,7 +242,7 @@ function App() {
               })}
             </ul>
             {status === "online" ? (
-              <p className="mt-3 text-sm text-cream/55">
+              <p className="mt-3 hidden text-sm text-cream/55 lg:block">
                 This online copy can&apos;t feel your lid. Tilt with ↑ ↓ (or the buttons), nod with Enter. The real thing runs on a MacBook:{" "}
                 <a className="text-amber underline underline-offset-2" href="https://github.com/ShaheerSaud2004/clamshell" target="_blank" rel="noreferrer">
                   get it on GitHub
@@ -255,9 +250,17 @@ function App() {
                 .
               </p>
             ) : (
-              <p className="mt-3 text-sm text-cream/45">Your MacBook&apos;s lid, live. Close it for less, open it for more, push it all the way back to go unhinged.</p>
+              <p className="mt-3 hidden text-sm text-cream/45 lg:block">Your MacBook&apos;s lid, live. Close it for less, open it for more, push it all the way back to go unhinged.</p>
             )}
           </div>
+          {status === "online" ? (
+            <p className="mt-3 px-1 text-xs text-muted lg:hidden">
+              Online demo: tilt with the buttons below. The real thing reads a MacBook&apos;s lid ·{" "}
+              <a className="text-amber underline" href="https://github.com/ShaheerSaud2004/clamshell" target="_blank" rel="noreferrer">
+                GitHub
+              </a>
+            </p>
+          ) : null}
           {phase !== "home" ? (
             <p className="mt-4 px-1 text-sm text-cream/40">
               You asked: <span className="text-cream/70">{request}</span>
@@ -269,37 +272,38 @@ function App() {
           <AnimatePresence mode="popLayout">
             {phase === "home" ? (
               <motion.div key="home" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
-                <p className="text-xs uppercase tracking-[0.25em] text-amber">Your lid is the zoom</p>
-                <h1 className="mt-4 font-serif text-[2.6rem] leading-[0.98] text-cream sm:text-7xl">
-                  Close it for the TL;DR.
+                <p className="chip rise w-fit"><span className="dot !bg-[#ab7df8]" /> Your lid is the zoom</p>
+                <h1 className="rise mt-4 font-serif text-[2.6rem] leading-[1.04] sm:text-6xl" style={{ animationDelay: "80ms" }}>
+                  <span className="hero-text">Close it for the TL;DR.</span>
                   <br />
-                  <span className="text-amber">Open it for everything.</span>
+                  <span className="hero-accent">Open it for everything.</span>
                 </h1>
-                <p className="mt-5 max-w-xl text-lg text-cream/60">
+                <p className="rise mt-5 max-w-xl text-lg text-cream/60" style={{ animationDelay: "160ms" }}>
                   Ask anything. The answer is built four ways in OpenUI, and the angle of your MacBook&apos;s lid picks which one you see. Push it all the way back to go
                   unhinged.
                 </p>
 
-                <div className="mt-10 grid grid-cols-2 gap-2 sm:grid-cols-5">
+                <div className="stagger mt-10 grid grid-cols-2 gap-2 sm:grid-cols-5" style={{ ["--base" as string]: "240ms" }}>
                   {PRESETS.map((p, k) => (
                     <motion.button
                       key={p.label}
                       onClick={() => void start(p.ask)}
                       animate={{ y: homeIndex === k ? -6 : 0 }}
-                      className={`rounded-2xl px-3 py-6 text-center transition-colors ${homeIndex === k ? "glass-amber" : "glass text-cream/75"}`}
+                      className={`rounded-md px-3 py-5 text-center transition-colors ${homeIndex === k ? "glass-amber" : "btn"}`}
                     >
-                      <span className="font-serif text-xl sm:text-2xl">{p.label}</span>
+                      <span className="text-[15px] font-semibold">{p.label}</span>
                     </motion.button>
                   ))}
                 </div>
-                <p className="mt-4 flex justify-between text-xs uppercase tracking-[0.18em] text-cream/40">
+                <p className="rise mt-3 flex justify-between text-xs text-muted" style={{ animationDelay: "520ms" }}>
                   <span>← close</span>
-                  <span className="text-amber/80">tilt to pick, nod to ask</span>
+                  <span className="text-amber">tilt to pick, nod to ask</span>
                   <span>open →</span>
                 </p>
 
                 <form
-                  className="mt-10 flex gap-2"
+                  className="rise mt-10 flex gap-2"
+                  style={{ animationDelay: "600ms" }}
                   onSubmit={(e) => {
                     e.preventDefault();
                     void start(draft);
@@ -309,16 +313,16 @@ function App() {
                     value={draft}
                     onChange={(e) => setDraft(e.target.value)}
                     placeholder="…or type your own question"
-                    className="glass min-w-0 flex-1 rounded-full px-6 py-4 text-cream outline-none placeholder:text-cream/35 focus:border-amber/60"
+                    className="glass min-w-0 flex-1 rounded-md px-3 py-2.5 text-[15px] text-cream outline-none placeholder:text-[var(--muted)] focus:border-amber focus:shadow-[0_0_0_3px_rgb(68_147_248/0.3)]"
                   />
-                  <button className="glass-cream rounded-full px-7 font-semibold">Ask</button>
+                  <button className="btn-primary rounded-md px-5">Ask</button>
                 </form>
               </motion.div>
             ) : (
               <motion.div key="answer" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
                 {error ? (
-                  <div className="glass rounded-[1.75rem] p-6">
-                    <p className="font-serif text-4xl text-cream">That didn&apos;t work</p>
+                  <div className="glass rounded-md p-6">
+                    <p className="font-serif text-2xl text-cream">That didn&apos;t work</p>
                     <p className="mt-2 text-cream/60">{error}</p>
                     <p className="mt-4 text-sm text-amber/80">Nod to go back.</p>
                   </div>
@@ -346,14 +350,14 @@ function App() {
 
       {standIn ? (
         <div className="fixed inset-x-0 bottom-4 z-20 flex justify-center px-4">
-          <div className="glass flex items-center gap-2 rounded-full bg-[#12110f]/70 p-2">
-            <button onClick={() => nudge(-6)} className="glass rounded-full px-5 py-3 text-sm text-cream/85" aria-label="Close the lid a little">
+          <div className="glass flex items-center gap-2 rounded-md bg-[var(--canvas-subtle)] p-2 shadow-2xl">
+            <button onClick={() => nudge(-6)} className="btn rounded-md px-4 py-2 text-sm" aria-label="Close the lid a little">
               ← close
             </button>
-            <button onClick={nod} className="glass-amber rounded-full px-7 py-3 text-sm font-medium" aria-label="Nod">
+            <button onClick={nod} className="btn-primary rounded-md px-6 py-2 text-sm" aria-label="Nod">
               Nod
             </button>
-            <button onClick={() => nudge(6)} className="glass rounded-full px-5 py-3 text-sm text-cream/85" aria-label="Open the lid a little">
+            <button onClick={() => nudge(6)} className="btn rounded-md px-4 py-2 text-sm" aria-label="Open the lid a little">
               open →
             </button>
           </div>
@@ -368,7 +372,7 @@ function Waiting({ text }: { text: string }) {
     <div className="mt-6 flex items-center gap-3 text-cream/60">
       <span className="flex gap-1">
         {[0, 1, 2].map((i) => (
-          <motion.span key={i} className="size-2 rounded-full bg-amber" animate={{ opacity: [0.2, 1, 0.2] }} transition={{ duration: 1, repeat: Infinity, delay: i * 0.15 }} />
+          <motion.span key={i} className="size-2 rounded-md bg-amber" animate={{ opacity: [0.2, 1, 0.2] }} transition={{ duration: 1, repeat: Infinity, delay: i * 0.15 }} />
         ))}
       </span>
       {text}

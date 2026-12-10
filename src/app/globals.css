@@ -1,158 +1,349 @@
 @import "tailwindcss";
 
-/* Fractal glass: black, orange light, ribbed glass. */
+/* GitHub-style dark: flat canvas, bordered boxes, small radii, system type. */
 :root {
-  --ink: hsl(0 0% 0%);
-  --cream: hsl(0 0% 98%);
-  --amber: hsl(25 95% 52%);
+  --ink: #0d1117; /* canvas */
+  --cream: #e6edf3; /* default text */
+  --amber: #4493f8; /* accent */
+  --canvas-inset: #010409;
+  --canvas-subtle: #151b23;
+  --border: #3d444d;
+  --border-muted: #2a313c;
+  --muted: #9198a1;
+  --green: #238636;
+  --green-hover: #29903b;
+  --done: #ab7df8; /* purple, for unhinged */
   color-scheme: dark;
 }
 
 @theme inline {
-  --font-sans: var(--font-montserrat), ui-sans-serif, system-ui, sans-serif;
-  --font-serif: var(--font-syne), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-mona), -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
+  --font-serif: var(--font-mona), -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
   --color-ink: var(--ink);
   --color-cream: var(--cream);
   --color-amber: var(--amber);
 }
 
 html {
-  background: #000;
+  background: var(--ink);
 }
 body {
+  background: transparent;
   color: var(--cream);
   font-family: var(--font-sans);
-  background: transparent;
+  font-size: 14px;
+  line-height: 1.5;
 }
 
 .font-serif {
   font-weight: 600;
-  letter-spacing: -0.02em;
-  font-style: normal !important;
+  letter-spacing: -0.01em;
 }
-/* Syne's digits are decorative; numbers read better in Montserrat */
-.font-serif.tabular-nums,
-.num {
-  font-family: var(--font-sans);
+.num,
+.font-serif.tabular-nums {
+  font-family: var(--font-mono);
   font-weight: 600;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.02em;
 }
 
+/* status label, like a repo's "Public" badge */
 .chip {
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
-  border-radius: 999px;
-  padding: 0.45rem 0.95rem;
-  font-size: 0.8rem;
-  color: rgb(250 250 250 / 0.75);
-  background: linear-gradient(180deg, rgb(30 30 30 / 0.9), rgb(5 5 5 / 0.9));
-  border: 1px solid rgb(255 255 255 / 0.14);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18), 0 6px 20px -8px rgb(0 0 0 / 0.8);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  gap: 0.45rem;
+  border-radius: 2em;
+  border: 1px solid var(--border);
+  padding: 0.15rem 0.65rem;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
 }
 .chip .dot {
   width: 0.5rem;
   height: 0.5rem;
   border-radius: 999px;
-  background: rgb(250 250 250 / 0.35);
+  background: var(--muted);
+}
+.chip-live {
+  color: #3fb950;
+  border-color: rgb(63 185 80 / 0.4);
 }
 .chip-live .dot {
-  background: var(--amber);
-  box-shadow: 0 0 12px var(--amber);
+  background: #3fb950;
 }
 
-/* ---------- the fluted glass wall ---------- */
-
-.flutes {
-  position: absolute;
-  inset: 0;
-  display: flex;
-}
-.flutes > span {
-  flex: 1;
-  backdrop-filter: blur(22px);
-  -webkit-backdrop-filter: blur(22px);
-  background: linear-gradient(
-    90deg,
-    rgb(255 255 255 / 0.07) 0%,
-    rgb(255 255 255 / 0.015) 14%,
-    rgb(0 0 0 / 0) 55%,
-    rgb(0 0 0 / 0.5) 100%
-  );
-  box-shadow: inset 1px 0 0 rgb(255 255 255 / 0.07);
-}
-@media (width < 768px) {
-  .flutes > span:nth-child(n + 8) {
-    display: none;
-  }
+/* Box: the bordered panel */
+.glass {
+  background: var(--ink);
+  border: 1px solid var(--border);
 }
 
-/* ---------- glass panels ---------- */
-
-.glass,
+/* the box the user is looking at */
 .glass-strong {
-  position: relative;
-  background: linear-gradient(180deg, rgb(22 22 22 / 0.55), rgb(0 0 0 / 0.55));
-  border: 1px solid rgb(255 255 255 / 0.1);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.14),
-    inset 0 -1px 0 rgb(255 255 255 / 0.03),
-    0 24px 60px -28px rgb(0 0 0 / 0.9);
-  backdrop-filter: blur(26px) saturate(140%);
-  -webkit-backdrop-filter: blur(26px) saturate(140%);
-}
-.glass-strong {
-  border-color: rgb(249 115 22 / 0.55);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.2),
-    0 0 0 1px rgb(249 115 22 / 0.25),
-    0 30px 90px -30px rgb(249 115 22 / 0.7),
-    0 24px 60px -28px rgb(0 0 0 / 0.9);
+  background: var(--ink);
+  border: 1px solid var(--amber);
+  box-shadow: 0 0 0 3px rgb(68 147 248 / 0.25);
 }
 
-/* glossy orange: selected things */
+/* selected: like a selected item or a blue label */
 .glass-amber {
-  background: linear-gradient(180deg, hsl(25 98% 62%), hsl(22 95% 47%));
-  border: 1px solid hsl(30 100% 75% / 0.8);
-  box-shadow:
-    inset 0 2px 1px rgb(255 255 255 / 0.45),
-    inset 0 -3px 6px rgb(120 40 0 / 0.35),
-    0 14px 40px -10px hsl(25 95% 52% / 0.85);
-  color: #140800 !important;
+  background: rgb(56 139 253 / 0.15);
+  border: 1px solid rgb(68 147 248 / 0.6);
+  color: #79c0ff !important;
 }
 .glass-amber * {
   color: inherit;
 }
 
-/* glossy white: the answer and the primary button */
+/* the main answer: a subtle box with a header feel */
 .glass-cream {
-  background: linear-gradient(180deg, #ffffff, #e2e2e2);
-  border: 1px solid #ffffff;
-  box-shadow:
-    inset 0 -3px 6px rgb(0 0 0 / 0.12),
-    inset 0 2px 1px #fff,
-    0 20px 60px -24px rgb(249 115 22 / 0.6);
-  color: #0d0d0d;
+  background: var(--canvas-subtle);
+  border: 1px solid var(--border);
+  color: var(--cream);
 }
 
-.grain {
-  pointer-events: none;
-  position: fixed;
-  inset: 0;
-  opacity: 0.07;
-  mix-blend-mode: overlay;
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
-}
-
-/* glossy magenta: everything inside the unhinged version */
+/* unhinged: purple, like a merged badge */
 .glass-wild {
-  background: linear-gradient(160deg, hsl(310 90% 58%), hsl(270 85% 45%) 60%, hsl(200 95% 50%));
-  border: 1px solid hsl(300 100% 85% / 0.7);
-  box-shadow:
-    inset 0 2px 1px rgb(255 255 255 / 0.4),
-    inset 0 -3px 8px rgb(40 0 60 / 0.4),
-    0 18px 50px -14px hsl(300 90% 55% / 0.8);
+  background: rgb(171 125 248 / 0.14);
+  border: 1px solid rgb(171 125 248 / 0.65);
+  color: #d2a8ff;
+}
+
+/* primary button */
+.btn-primary {
+  background: var(--green);
+  border: 1px solid rgb(240 246 252 / 0.1);
   color: #fff;
+  font-weight: 600;
+}
+.btn-primary:hover {
+  background: var(--green-hover);
+}
+.btn {
+  background: #212830;
+  border: 1px solid var(--border);
+  color: var(--cream);
+  font-weight: 500;
+}
+.btn:hover {
+  background: #262c36;
+}
+
+.text-muted {
+  color: var(--muted);
+}
+
+/* ---------- the finish ---------- */
+
+.font-serif {
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+
+/* headline text, lit from above */
+.hero-text {
+  background: linear-gradient(180deg, #ffffff 30%, #9aa7b5);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.hero-accent {
+  background: linear-gradient(90deg, #4493f8, #ab7df8 55%, #f78166);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* faint dot grid under everything */
+.dots {
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(rgb(255 255 255 / 0.13) 1px, transparent 1px);
+  background-size: 22px 22px;
+  mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, #000 30%, transparent 75%);
+}
+
+/* boxes get a lit top edge and lift on hover */
+.glass,
+.glass-wild {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04);
+  transition: border-color 0.2s, transform 0.2s, box-shadow 0.2s;
+}
+.tile:hover {
+  transform: translateY(-2px);
+  border-color: #4d5560;
+  box-shadow: 0 8px 24px rgb(1 4 9 / 0.6);
+}
+
+/* the main answer glows faintly, like a featured card */
+.glow-box {
+  position: relative;
+}
+.glow-box::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(120deg, rgb(68 147 248 / 0.9), rgb(171 125 248 / 0.6) 40%, transparent 70%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+.glow-box::after {
+  content: "";
+  position: absolute;
+  inset: 10% 10% auto;
+  height: 60%;
+  z-index: -1;
+  background: radial-gradient(closest-side, rgb(68 147 248 / 0.22), transparent);
+  filter: blur(30px);
+  pointer-events: none;
+}
+.glass-wild.glow-box::before {
+  background: linear-gradient(120deg, #ab7df8, #f778ba 50%, transparent 80%);
+}
+.glass-wild.glow-box::after {
+  background: radial-gradient(closest-side, rgb(171 125 248 / 0.35), transparent);
+}
+
+.glass,
+.glass-cream {
+  background: rgb(13 17 23 / 0.75);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.btn-primary {
+  box-shadow: 0 0 0 1px rgb(240 246 252 / 0.06), 0 6px 18px -6px rgb(35 134 54 / 0.8);
+}
+.glass-amber {
+  box-shadow: 0 0 0 3px rgb(68 147 248 / 0.18), 0 8px 24px -8px rgb(68 147 248 / 0.6);
+}
+
+/* ---------- motion ---------- */
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+    filter: blur(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+.rise {
+  animation: rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.stagger > * {
+  animation: rise 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: calc(var(--base, 0ms) + var(--i, 0) * 70ms);
+}
+.stagger > *:nth-child(1) { --i: 0; }
+.stagger > *:nth-child(2) { --i: 1; }
+.stagger > *:nth-child(3) { --i: 2; }
+.stagger > *:nth-child(4) { --i: 3; }
+.stagger > *:nth-child(5) { --i: 4; }
+.stagger > *:nth-child(6) { --i: 5; }
+.stagger > *:nth-child(n + 7) { --i: 6; }
+
+/* stars */
+@keyframes twinkle {
+  0%, 100% { opacity: 0.15; transform: scale(0.8); }
+  50% { opacity: 0.9; transform: scale(1.15); }
+}
+.star {
+  position: absolute;
+  border-radius: 999px;
+  background: #cfe3ff;
+  box-shadow: 0 0 6px rgb(160 200 255 / 0.8);
+  animation: twinkle 4s ease-in-out infinite;
+}
+
+/* drifting light */
+@keyframes drift-a {
+  0%, 100% { transform: translate(-50%, 0) rotate(-8deg) scale(1); }
+  50% { transform: translate(-40%, 4vh) rotate(4deg) scale(1.1); }
+}
+@keyframes drift-b {
+  0%, 100% { transform: translate(-50%, 0) rotate(10deg) scale(1.05); }
+  50% { transform: translate(-62%, -3vh) rotate(-6deg) scale(0.95); }
+}
+.aurora {
+  position: absolute;
+  left: 50%;
+  top: -28vh;
+  width: 90vw;
+  height: 60vh;
+  border-radius: 50%;
+  filter: blur(80px);
+  transition: background 0.5s;
+}
+.aurora-a {
+  background: radial-gradient(closest-side, rgb(68 147 248 / 0.55), transparent);
+  animation: drift-a 16s ease-in-out infinite;
+}
+.aurora-b {
+  background: radial-gradient(closest-side, rgb(171 125 248 / 0.4), transparent);
+  animation: drift-b 21s ease-in-out infinite;
+  width: 70vw;
+}
+.aurora-a.aurora-wild {
+  background: radial-gradient(closest-side, rgb(247 120 186 / 0.6), transparent);
+  animation-duration: 3s;
+}
+.aurora-b.aurora-wild {
+  background: radial-gradient(closest-side, rgb(171 125 248 / 0.7), transparent);
+  animation-duration: 2.4s;
+}
+
+/* the planet's edge */
+.horizon {
+  position: absolute;
+  left: 50%;
+  bottom: -163vw;
+  width: 190vw;
+  height: 190vw;
+  margin-left: -95vw;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, #010409 96%, #0b1a33 99%, transparent 100%);
+  box-shadow:
+    0 -2px 0 rgb(140 190 255 / 0.55),
+    0 -18px 60px rgb(68 147 248 / 0.45),
+    0 -60px 180px rgb(68 147 248 / 0.25),
+    inset 0 30px 80px rgb(68 147 248 / 0.18);
+  transition: box-shadow 0.5s;
+}
+.horizon-wild {
+  box-shadow:
+    0 -2px 0 rgb(255 170 230 / 0.7),
+    0 -18px 60px rgb(247 120 186 / 0.55),
+    0 -60px 180px rgb(171 125 248 / 0.4),
+    inset 0 30px 80px rgb(171 125 248 / 0.25);
+}
+
+/* a light that travels around the main answer's border */
+@property --spin {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+@keyframes spin {
+  to { --spin: 360deg; }
+}
+.glow-box::before {
+  background: conic-gradient(from var(--spin), transparent 0deg, transparent 220deg, #4493f8 290deg, #ab7df8 330deg, transparent 360deg) !important;
+  animation: spin 5s linear infinite;
+}
+.glass-wild.glow-box::before {
+  background: conic-gradient(from var(--spin), transparent 0deg, transparent 180deg, #f778ba 270deg, #ab7df8 330deg, transparent 360deg) !important;
+  animation-duration: 1.6s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rise, .stagger > *, .star, .aurora, .glow-box::before { animation: none !important; }
 }

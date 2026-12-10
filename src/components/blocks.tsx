@@ -20,8 +20,8 @@ export function ZoomBlock({ props, renderNode }: P<{ title: string } & Partial<R
   const depth = ORDER.indexOf(level);
   return (
     <div>
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-        <h2 className="font-serif text-4xl leading-none text-cream sm:text-6xl">{props.title}</h2>
+      <h2 className="hero-text rise font-serif text-3xl leading-tight sm:text-5xl">{props.title}</h2>
+      <div className="mb-6 mt-4">
         <LevelMeter level={level} />
       </div>
       <div style={{ perspective: 1400 }}>
@@ -44,26 +44,31 @@ export function ZoomBlock({ props, renderNode }: P<{ title: string } & Partial<R
 }
 
 function LevelMeter({ level }: { level: Level }) {
+  // Like a repository's tab bar: the lid's level is underlined.
   return (
-    <div className="glass flex gap-1 rounded-full p-1">
-      {LEVELS.map((l) => (
-        <span
-          key={l.id}
-          className={cx(
-            "rounded-full px-3 py-1.5 text-xs font-semibold transition-colors sm:px-4 sm:text-sm",
-            l.id === level ? (l.id === "unhinged" ? "glass-wild" : "glass-amber") : "text-cream/45",
-          )}
-        >
-          {l.label}
-        </span>
-      ))}
-    </div>
+    <nav className="flex gap-1 overflow-x-auto border-b border-[var(--border-muted)]">
+      {LEVELS.map((l) => {
+        const on = l.id === level;
+        return (
+          <span key={l.id} className="relative shrink-0 px-1 pb-2 pt-1 text-sm">
+            <span className={cx("rounded-md px-2.5 py-1.5", on ? "font-semibold text-cream" : "text-muted")}>{l.label}</span>
+            {on ? (
+              <motion.span
+                layoutId="level-underline"
+                className="absolute inset-x-1 -bottom-px h-0.5 rounded-md"
+                style={{ background: l.id === "unhinged" ? "#ab7df8" : "#f78166" }}
+              />
+            ) : null}
+          </span>
+        );
+      })}
+    </nav>
   );
 }
 
 function Unfolding({ label }: { label: string }) {
   return (
-    <div className="glass flex items-center gap-3 rounded-[1.75rem] p-6 text-cream/60">
+    <div className="glass flex items-center gap-3 rounded-md p-5 text-muted">
       <span className="flex gap-1">
         {[0, 1, 2].map((i) => (
           <motion.span key={i} className="size-2 rounded-full bg-amber" animate={{ opacity: [0.2, 1, 0.2] }} transition={{ duration: 1, repeat: Infinity, delay: i * 0.15 }} />
@@ -84,24 +89,24 @@ export function TldrBlock({ props }: P<{ line: string; emoji?: string }>) {
           {props.emoji}
         </motion.span>
       ) : null}
-      <p className="mt-6 max-w-3xl font-serif text-4xl leading-[1.05] text-cream sm:text-6xl">{props.line}</p>
-      <p className="mt-6 text-xs uppercase tracking-[0.3em] text-amber/80">That&apos;s it. That&apos;s the answer.</p>
+      <p className="hero-text mt-6 max-w-3xl font-serif text-3xl leading-tight sm:text-5xl">{props.line}</p>
+      <p className="mt-5 text-sm text-muted">That&apos;s it. That&apos;s the answer.</p>
     </div>
   );
 }
 
 export function BriefBlock({ props, renderNode }: P<{ children: unknown[] }>) {
-  return <div className="mx-auto grid max-w-3xl gap-4">{renderNode(props.children)}</div>;
+  return <div className="stagger mx-auto grid max-w-3xl gap-4">{renderNode(props.children)}</div>;
 }
 
 export function FullBlock({ props, renderNode }: P<{ children: unknown[] }>) {
-  return <div className="grid gap-4">{renderNode(props.children)}</div>;
+  return <div className="stagger grid gap-4">{renderNode(props.children)}</div>;
 }
 
 export function UnhingedBlock({ props, renderNode }: P<{ children: unknown[] }>) {
   return (
     <WildContext.Provider value={true}>
-      <motion.div className="grid gap-5" animate={{ rotate: [-0.6, 0.6, -0.6] }} transition={{ duration: 2.4, repeat: Infinity, ease: "easeInOut" }}>
+      <motion.div className="stagger grid gap-5" animate={{ rotate: [-0.6, 0.6, -0.6] }} transition={{ duration: 2.4, repeat: Infinity, ease: "easeInOut" }}>
         {renderNode(props.children)}
       </motion.div>
     </WildContext.Provider>
@@ -113,10 +118,15 @@ export function UnhingedBlock({ props, renderNode }: P<{ children: unknown[] }>)
 export function CardBlock({ props }: P<{ title: string; body: string; tag?: string }>) {
   const wild = useWild();
   return (
-    <div className={cx("rounded-[1.75rem] p-7", wild ? "glass-wild -rotate-1" : "glass-cream")}>
-      {props.tag ? <p className={cx("text-xs font-semibold uppercase tracking-[0.2em]", wild ? "text-white/70" : "text-ink/50")}>{props.tag}</p> : null}
-      <p className="mt-1 font-serif text-4xl leading-[1.02] sm:text-5xl">{props.title}</p>
-      <p className={cx("mt-3 text-lg leading-relaxed", wild ? "text-white/90" : "text-ink/75")}>{props.body}</p>
+    <div className={cx("glow-box rounded-md", wild ? "glass-wild -rotate-1" : "glass")}>
+      <div className={cx("flex items-center gap-2 border-b px-4 py-2.5", wild ? "border-[#ab7df8]/40" : "border-[var(--border)] bg-[var(--canvas-subtle)]")}>
+        <span className={cx("size-2 rounded-full", wild ? "bg-[#ab7df8]" : "bg-[#3fb950]")} />
+        <span className={cx("rounded-[2em] border px-2 text-xs font-medium", wild ? "border-[#ab7df8]/60" : "border-[var(--border)] text-muted")}>{props.tag || "Answer"}</span>
+      </div>
+      <div className="px-5 py-5">
+        <p className={cx("font-serif text-2xl leading-snug sm:text-3xl", wild ? "text-[#e2c5ff]" : "text-cream")}>{props.title}</p>
+        <p className={cx("mt-2 text-base leading-relaxed", wild ? "text-[#d2a8ff]" : "text-[#c9d1d9]")}>{props.body}</p>
+      </div>
     </div>
   );
 }
@@ -125,14 +135,14 @@ export function GridBlock({ props }: P<{ title: string; items: { title: string; 
   const wild = useWild();
   const items = (props.items ?? []).filter((i) => i && i.title);
   return (
-    <div className="glass rounded-[1.75rem] p-6">
-      <p className="text-lg font-medium text-cream/90">{props.title}</p>
-      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+    <div>
+      <p className="mb-2 text-base font-semibold text-cream">{props.title}</p>
+      <div className="stagger grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {items.map((it, k) => (
-          <div key={k} className={cx("rounded-2xl p-4", wild ? "glass-wild" : "glass")} style={wild ? { rotate: `${k % 2 ? 1.5 : -1.5}deg` } : undefined}>
-            {it.tag ? <p className="text-[0.65rem] font-semibold uppercase tracking-[0.2em] text-amber">{it.tag}</p> : null}
-            <p className="font-serif text-xl text-cream">{it.title}</p>
-            <p className="mt-1 text-sm leading-snug text-cream/65">{it.body}</p>
+          <div key={k} className={cx("tile rounded-md p-4", wild ? "glass-wild" : "glass")} style={wild ? { rotate: `${k % 2 ? 1.5 : -1.5}deg` } : undefined}>
+            <p className={cx("text-sm font-semibold", wild ? "text-[#e2c5ff]" : "text-amber")}>{it.title}</p>
+            <p className="mt-1 text-[13px] leading-snug text-muted">{it.body}</p>
+            {it.tag ? <span className="mt-3 inline-block rounded-[2em] border border-[var(--border)] px-2 text-xs text-muted">{it.tag}</span> : null}
           </div>
         ))}
       </div>
@@ -144,13 +154,13 @@ export function StepsBlock({ props }: P<{ title: string; items: string[] }>) {
   const wild = useWild();
   const items = (props.items ?? []).filter(Boolean);
   return (
-    <div className={cx("rounded-[1.75rem] p-6", wild ? "glass rotate-1" : "glass")}>
-      <p className="text-lg font-medium text-cream/90">{props.title}</p>
-      <ol className="mt-4 grid gap-2">
+    <div className={cx("overflow-hidden rounded-md", wild ? "glass-wild rotate-1" : "glass")}>
+      <p className={cx("border-b px-4 py-2.5 text-sm font-semibold", wild ? "border-[#ab7df8]/40" : "border-[var(--border)] bg-[var(--canvas-subtle)] text-cream")}>{props.title}</p>
+      <ol>
         {items.map((s, k) => (
-          <li key={k} className="flex gap-4 rounded-2xl px-2 py-1.5 text-cream/85">
-            <span className={cx("num w-6 text-2xl leading-none", wild ? "text-fuchsia-300" : "text-amber")}>{k + 1}</span>
-            <span className="leading-snug">{s}</span>
+          <li key={k} className={cx("flex items-start gap-3 px-4 py-2.5 text-[15px]", k > 0 && (wild ? "border-t border-[#ab7df8]/25" : "border-t border-[var(--border-muted)]"))}>
+            <span className={cx("num mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border text-[11px]", wild ? "border-[#ab7df8]/60" : "border-[var(--border)] text-muted")}>{k + 1}</span>
+            <span className={cx("leading-snug", wild ? "text-[#e2c5ff]" : "text-[#c9d1d9]")}>{s}</span>
           </li>
         ))}
       </ol>
@@ -164,9 +174,9 @@ export function StatsBlock({ props }: P<{ items: { label: string; value: string 
   return (
     <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${Math.max(1, items.length)}, minmax(0, 1fr))` }}>
       {items.map((s, k) => (
-        <div key={k} className={cx("rounded-2xl px-4 py-3", wild ? "glass-wild" : "glass")}>
-          <p className="text-xs uppercase tracking-[0.16em] text-cream/50">{s.label}</p>
-          <p className="num mt-1 text-2xl text-cream sm:text-3xl">{s.value}</p>
+        <div key={k} className={cx("rounded-md px-4 py-3", wild ? "glass-wild" : "glass")}>
+          <p className="text-xs text-muted">{s.label}</p>
+          <p className={cx("mt-0.5 text-xl font-semibold", wild ? "text-[#e2c5ff]" : "text-cream")}>{s.value}</p>
         </div>
       ))}
     </div>
@@ -174,5 +184,9 @@ export function StatsBlock({ props }: P<{ items: { label: string; value: string 
 }
 
 export function NoteBlock({ props }: P<{ text: string }>) {
-  return <p className="px-2 text-cream/55">{props.text}</p>;
+  return (
+    <p className="rounded-md border border-[rgb(68_147_248/0.4)] bg-[rgb(56_139_253/0.1)] px-4 py-3 text-[15px] text-[#c9d1d9]">
+      <span className="font-semibold text-amber">Note</span> · {props.text}
+    </p>
+  );
 }

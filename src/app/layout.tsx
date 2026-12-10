@@ -1,20 +1,20 @@
 import type { Metadata, Viewport } from "next";
-import { Montserrat, Syne } from "next/font/google";
+import { Mona_Sans } from "next/font/google";
 import "./globals.css";
 
-const montserrat = Montserrat({ variable: "--font-montserrat", subsets: ["latin"] });
-const syne = Syne({ variable: "--font-syne", subsets: ["latin"], weight: ["500", "600", "700"] });
+const mona = Mona_Sans({ variable: "--font-mona", subsets: ["latin"], weight: "variable" });
+
 
 export const metadata: Metadata = {
   title: "Clamshell · answer with your lid",
   description: "Ask anything. The model builds an interface, and you answer it by moving your MacBook's lid.",
 };
 
-export const viewport: Viewport = { themeColor: "#000000" };
+export const viewport: Viewport = { themeColor: "#0d1117" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${montserrat.variable} ${syne.variable} h-full antialiased`}>
+    <html lang="en" className={`${mona.variable} h-full antialiased`}>
       <body className="min-h-full">{children}</body>
     </html>
   );
