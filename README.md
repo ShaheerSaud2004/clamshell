@@ -2,6 +2,8 @@
 
 **Ask anything. Answer with your lid.**
 
+**Try it online:** https://web-production-a01fb379.up.railway.app (a server can't feel your lid, so the online copy uses ↑ ↓ and Enter, or on-screen buttons on a phone. For the real hinge, run it on your MacBook as below.)
+
 A Wildcard entry for Burn the Chat. You ask a question, the model answers with an interface written in OpenUI Lang, and every control on that interface is driven by the hinge of your MacBook:
 
 - **Dial**: a number. Open the lid wider for more, close it for less.
