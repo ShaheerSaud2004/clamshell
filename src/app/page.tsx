@@ -64,6 +64,42 @@ function Hinge({ angle, size = 220 }: { angle: number | null; size?: number }) {
   );
 }
 
+/* ---------- the backdrop: colour that swings with the hinge ---------- */
+
+function Backdrop({ angle }: { angle: number | null }) {
+  const f = angle === null ? 0.5 : Math.max(0, Math.min(1, (angle - 60) / 90));
+  const spring = { type: "spring", stiffness: 40, damping: 18 } as const;
+  return (
+    <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
+      <motion.div
+        className="absolute size-[46rem] rounded-full blur-[110px]"
+        style={{ background: "radial-gradient(circle, #f2b33d 0%, rgb(242 120 40 / 0.6) 45%, transparent 70%)" }}
+        animate={{ x: `${-10 + f * 50}vw`, y: `${-20 + (1 - f) * 30}vh`, opacity: 0.55 + f * 0.25 }}
+        transition={spring}
+      />
+      <motion.div
+        className="absolute right-0 size-[40rem] rounded-full blur-[120px]"
+        style={{ background: "radial-gradient(circle, #c04bff 0%, rgb(120 60 255 / 0.5) 50%, transparent 72%)" }}
+        animate={{ x: `${10 - f * 30}vw`, y: `${30 - f * 25}vh`, opacity: 0.45 + (1 - f) * 0.25 }}
+        transition={spring}
+      />
+      <motion.div
+        className="absolute bottom-0 left-1/4 size-[38rem] rounded-full blur-[120px]"
+        style={{ background: "radial-gradient(circle, #23d5c4 0%, rgb(30 140 255 / 0.45) 50%, transparent 72%)" }}
+        animate={{ x: `${f * 25}vw`, y: `${20 - f * 10}vh`, opacity: 0.3 + f * 0.2 }}
+        transition={spring}
+      />
+      <motion.div
+        className="absolute size-[30rem] rounded-full blur-[100px]"
+        style={{ background: "radial-gradient(circle, #ff5f8a 0%, transparent 70%)" }}
+        animate={{ x: ["60vw", "70vw", "60vw"], y: ["60vh", "50vh", "60vh"], opacity: 0.25 }}
+        transition={{ duration: 14, repeat: Infinity, ease: "easeInOut" }}
+      />
+      <div className="grain" />
+    </div>
+  );
+}
+
 /* ---------- app ---------- */
 
 function App() {
@@ -191,7 +227,8 @@ function App() {
     status === "live" ? "Live hinge" : status === "keyboard" ? "Keyboard stand-in: ↑ ↓ and Enter" : status === "no-sensor" ? "No lid sensor: use ↑ ↓ and Enter" : "Finding the hinge…";
 
   return (
-    <div className="min-h-screen">
+    <div className="relative min-h-screen">
+      <Backdrop angle={raw} />
       <header className="mx-auto flex max-w-6xl items-center gap-4 px-6 py-5">
         <button onClick={home} className="font-serif text-3xl tracking-tight text-cream">
           Clam<span className="italic text-amber">shell</span>
@@ -204,7 +241,7 @@ function App() {
 
       <main className="mx-auto grid max-w-6xl gap-10 px-6 pb-16 lg:grid-cols-[280px_minmax(0,1fr)]">
         <aside className="lg:sticky lg:top-8 lg:self-start">
-          <div className="rounded-[2rem] border border-white/10 bg-white/[0.03] p-5">
+          <div className="glass rounded-[2rem] p-5">
             <Hinge angle={raw} />
             <p className="mt-1 font-serif text-6xl leading-none text-cream tabular-nums">{raw ?? "—"}°</p>
             <p className="mt-2 text-sm text-cream/45">Your MacBook&apos;s lid, live. Tilt slowly to aim, dip and return to nod.</p>
@@ -236,7 +273,7 @@ function App() {
                       key={p.label}
                       onClick={() => start(p.ask)}
                       animate={{ y: homeIndex === k ? -6 : 0 }}
-                      className={`rounded-2xl border px-3 py-6 text-center transition-colors ${homeIndex === k ? "border-amber bg-amber text-ink" : "border-white/10 bg-white/[0.03] text-cream/70"}`}
+                      className={`rounded-2xl px-3 py-6 text-center transition-colors ${homeIndex === k ? "glass-amber" : "glass text-cream/75"}`}
                     >
                       <span className="font-serif text-2xl">{p.label}</span>
                     </motion.button>
@@ -259,15 +296,15 @@ function App() {
                     value={draft}
                     onChange={(e) => setDraft(e.target.value)}
                     placeholder="…or type your own question once"
-                    className="min-w-0 flex-1 rounded-2xl border border-white/10 bg-white/[0.04] px-5 py-4 text-cream outline-none placeholder:text-cream/30 focus:border-amber/60"
+                    className="glass min-w-0 flex-1 rounded-2xl px-5 py-4 text-cream outline-none placeholder:text-cream/35 focus:border-amber/60"
                   />
-                  <button className="rounded-2xl bg-cream px-6 font-medium text-ink">Ask</button>
+                  <button className="glass-cream rounded-2xl px-6 font-medium">Ask</button>
                 </form>
               </motion.div>
             ) : (
               <motion.div key="session" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
                 {error ? (
-                  <div className="rounded-[1.75rem] border border-white/10 p-6">
+                  <div className="glass rounded-[1.75rem] p-6">
                     <p className="font-serif text-4xl text-cream">That didn&apos;t work</p>
                     <p className="mt-2 text-cream/60">{error}</p>
                     <p className="mt-4 text-sm text-amber/80">Nod to go back.</p>

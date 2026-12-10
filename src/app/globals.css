@@ -49,3 +49,87 @@ body {
   background: #5ee08a;
   box-shadow: 0 0 10px #5ee08a;
 }
+
+/* ---------- glass ---------- */
+
+html {
+  background: #0b0a10;
+}
+body {
+  background: transparent;
+}
+
+.glass {
+  position: relative;
+  background: linear-gradient(145deg, rgb(255 255 255 / 0.11), rgb(255 255 255 / 0.03));
+  border: 1px solid rgb(255 255 255 / 0.14);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.18),
+    inset 0 -1px 0 rgb(255 255 255 / 0.03),
+    0 20px 50px -24px rgb(0 0 0 / 0.6);
+  backdrop-filter: blur(28px) saturate(170%);
+  -webkit-backdrop-filter: blur(28px) saturate(170%);
+}
+
+.glass-strong {
+  position: relative;
+  background: linear-gradient(145deg, rgb(255 255 255 / 0.18), rgb(255 255 255 / 0.05));
+  border: 1px solid rgb(255 255 255 / 0.28);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.35),
+    0 0 0 1px rgb(242 179 61 / 0.25),
+    0 30px 80px -30px rgb(242 179 61 / 0.55),
+    0 20px 50px -24px rgb(0 0 0 / 0.6);
+  backdrop-filter: blur(36px) saturate(190%);
+  -webkit-backdrop-filter: blur(36px) saturate(190%);
+}
+
+/* a soft sheen that drifts across glass edges */
+.glass::before,
+.glass-strong::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(115deg, transparent 30%, rgb(255 255 255 / 0.07) 45%, transparent 60%);
+}
+
+.glass-amber {
+  background: linear-gradient(145deg, rgb(255 205 110 / 0.95), rgb(242 150 40 / 0.85));
+  border: 1px solid rgb(255 236 190 / 0.8);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.6),
+    0 14px 40px -12px rgb(242 160 40 / 0.75);
+  color: #1a1206 !important;
+}
+
+.glass-amber * {
+  color: inherit;
+}
+
+.glass-cream {
+  background: linear-gradient(150deg, rgb(255 250 240 / 0.86), rgb(255 236 205 / 0.62));
+  border: 1px solid rgb(255 255 255 / 0.7);
+  box-shadow:
+    inset 0 1px 0 #fff,
+    0 30px 80px -30px rgb(242 179 61 / 0.6);
+  backdrop-filter: blur(30px) saturate(160%);
+  -webkit-backdrop-filter: blur(30px) saturate(160%);
+  color: #1a1206;
+}
+
+.grain {
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  opacity: 0.06;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+
+.chip {
+  background: rgb(255 255 255 / 0.07);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}

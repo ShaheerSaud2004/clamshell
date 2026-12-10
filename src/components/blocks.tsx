@@ -33,8 +33,8 @@ function useControl(id: string | undefined, label: string, valueOf: (angle: numb
 function Shell({ label, active, done, children }: { label: string; active: boolean; done?: string; children: React.ReactNode }) {
   if (done)
     return (
-      <motion.div layout className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3">
-        <span className="grid size-6 shrink-0 place-items-center rounded-full bg-amber text-ink">
+      <motion.div layout className="glass flex items-center gap-3 rounded-2xl px-4 py-3">
+        <span className="glass-amber grid size-6 shrink-0 place-items-center rounded-full">
           <Check size={14} strokeWidth={3} />
         </span>
         <span className="min-w-0 flex-1 truncate text-cream/70">{label}</span>
@@ -45,7 +45,7 @@ function Shell({ label, active, done, children }: { label: string; active: boole
     <motion.div
       layout
       animate={{ opacity: active ? 1 : 0.35, scale: active ? 1 : 0.985 }}
-      className={cx("rounded-[1.75rem] border p-6", active ? "border-amber/60 bg-white/[0.06] shadow-[0_0_80px_-30px] shadow-amber" : "border-white/10")}
+      className={cx("rounded-[1.75rem] p-6", active ? "glass-strong" : "glass")}
     >
       <p className="text-lg font-medium text-cream/90">{label}</p>
       {children}
@@ -92,7 +92,7 @@ export function DialBlock({ props, statementId }: P<DialProps>) {
         </motion.span>
       </div>
       <div className="relative mt-6 h-10">
-        <div className="absolute inset-x-0 top-1/2 h-px bg-white/15" />
+        <div className="absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-white/10 shadow-[inset_0_1px_2px_rgb(0_0_0/0.4)]" />
         {v
           ? Array.from({ length: v.count + 1 }, (_, i) => (
               <span
@@ -104,7 +104,7 @@ export function DialBlock({ props, statementId }: P<DialProps>) {
           : null}
         {active && shown ? (
           <motion.span
-            className="absolute top-1/2 size-5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-amber shadow-[0_0_24px] shadow-amber"
+            className="glass-amber absolute top-1/2 size-7 -translate-x-1/2 -translate-y-1/2 rounded-full"
             animate={{ left: `${(shown.i / shown.count) * 100}%` }}
             transition={{ type: "spring", stiffness: 500, damping: 35 }}
           />
@@ -138,9 +138,9 @@ function Bands({ label, options, statementId, big }: { label: string; options: {
             key={k}
             animate={{ y: i === k ? -4 : 0 }}
             className={cx(
-              "rounded-2xl border px-3 text-center transition-colors",
+              "rounded-2xl px-3 text-center transition-colors",
               big ? "py-7" : "py-4",
-              i === k ? "border-amber bg-amber text-ink" : "border-white/10 bg-white/[0.03] text-cream/70",
+              i === k ? "glass-amber" : "glass text-cream/75",
             )}
           >
             <p className={cx("font-serif leading-tight", big ? "text-4xl" : "text-2xl")}>{o.label}</p>
@@ -165,7 +165,7 @@ export function YesNoBlock({ props, statementId }: P<{ label: string; yes?: stri
 
 export function CardBlock({ props }: P<{ title: string; body: string; tag?: string }>) {
   return (
-    <div className="rounded-[1.75rem] bg-cream p-7 text-ink">
+    <div className="glass-cream rounded-[1.75rem] p-7">
       {props.tag ? <p className="text-xs font-semibold uppercase tracking-[0.2em] text-ink/50">{props.tag}</p> : null}
       <p className="mt-1 font-serif text-5xl leading-[1.02]">{props.title}</p>
       <p className="mt-3 text-lg leading-relaxed text-ink/75">{props.body}</p>
@@ -179,7 +179,7 @@ export function StepsBlock({ props }: P<{ title: string; items: string[] }>) {
   const streaming = useIsStreaming();
   const live = phase === "answer" && !streaming;
   return (
-    <div className="rounded-[1.75rem] border border-white/10 p-6">
+    <div className="glass rounded-[1.75rem] p-6">
       <div className="flex items-baseline justify-between">
         <p className="text-lg font-medium text-cream/90">{props.title}</p>
         {live ? <p className="text-sm text-cream/40">{Math.min(step + 1, items.length)} of {items.length} · nod for next</p> : null}
@@ -192,7 +192,7 @@ export function StepsBlock({ props }: P<{ title: string; items: string[] }>) {
             <motion.li
               key={k}
               animate={{ opacity: live && !now ? (past ? 0.35 : 0.5) : 1, x: now ? 6 : 0 }}
-              className={cx("flex gap-4 rounded-2xl px-4 py-3", now ? "bg-amber text-ink" : "text-cream/85")}
+              className={cx("flex gap-4 rounded-2xl px-4 py-3", now ? "glass-amber" : "text-cream/85")}
             >
               <span className={cx("font-serif text-2xl leading-none tabular-nums", now ? "text-ink/60" : "text-amber")}>{past ? "✓" : k + 1}</span>
               <span className={cx("leading-snug", now && "text-lg font-medium")}>{s}</span>
@@ -209,7 +209,7 @@ export function StatsBlock({ props }: P<{ items: { label: string; value: string 
   return (
     <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${Math.max(1, items.length)}, minmax(0, 1fr))` }}>
       {items.map((s, k) => (
-        <div key={k} className="rounded-2xl border border-white/10 px-4 py-3">
+        <div key={k} className="glass rounded-2xl px-4 py-3">
           <p className="text-xs uppercase tracking-[0.16em] text-cream/40">{s.label}</p>
           <p className="mt-1 font-serif text-3xl text-cream">{s.value}</p>
         </div>
