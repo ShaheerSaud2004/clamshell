@@ -10,12 +10,19 @@ import { library } from "@/lib/library";
 import { Dots } from "@/components/blocks";
 
 const PRESETS = [
-  { label: "Tokyo", emoji: "🗼", ask: "Plan a week in Tokyo." },
-  { label: "The internet", emoji: "🌐", ask: "Explain how the internet works." },
-  { label: "Saturday", emoji: "☀️", ask: "Plan my Saturday." },
-  { label: "A dog?", emoji: "🐕", ask: "Should I get a dog?" },
-  { label: "Sourdough", emoji: "🍞", ask: "Teach me to make sourdough bread." },
+  { label: "Tokyo", icon: "temple_buddhist", ask: "Plan a week in Tokyo." },
+  { label: "The internet", icon: "language", ask: "Explain how the internet works." },
+  { label: "Saturday", icon: "wb_sunny", ask: "Plan my Saturday." },
+  { label: "A dog?", icon: "pets", ask: "Should I get a dog?" },
+  { label: "Sourdough", icon: "bakery_dining", ask: "Teach me to make sourdough bread." },
 ];
+
+/** A Google Material Symbol. */
+const Icon = ({ name, fill, className = "" }: { name: string; fill?: boolean; className?: string }) => (
+  <span aria-hidden className={`icon ${fill ? "fill" : ""} ${className}`}>
+    {name}
+  </span>
+);
 
 /** The hinge, drawn: a base, a lid at the live angle, and the four levels on an arc. */
 function Hinge({ angle, level }: { angle: number | null; level: Level | null }) {
@@ -150,7 +157,7 @@ function App() {
   const lidTile = (
     <div className="bento bento-dark rise flex h-full flex-col justify-between gap-3 p-5" style={{ animationDelay: "60ms" }}>
       <div className="flex items-center justify-between">
-        <span className="kicker">Your lid</span>
+        <span className="kicker flex items-center gap-1.5"><Icon name="laptop_mac" className="!text-[15px]" /> Your lid</span>
         <span className={`flex items-center gap-1.5 text-[11px] font-semibold ${status === "live" ? "text-[#30d158]" : "text-muted"}`}>
           <span className={`size-1.5 rounded-full ${status === "live" ? "bg-[#30d158]" : "bg-muted"}`} />
           {statusText}
@@ -169,22 +176,19 @@ function App() {
       <header className="mx-auto flex max-w-6xl items-center gap-3 px-4 pb-2 pt-5 sm:px-6">
         <button onClick={home} className="flex items-center gap-2">
           <span className="grid size-8 place-items-center rounded-[10px] bg-ink text-white">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
-              <path d="M3 18h18" />
-              <path d="M6 18 9 5.5h11" />
-            </svg>
+            <Icon name="laptop_mac" className="!text-[19px]" />
           </span>
           <span className="text-[17px] font-bold tracking-tight">clamshell</span>
         </button>
         <div className="flex-1" />
         {status === "online" ? (
           <a className="hidden rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-muted shadow-sm sm:block" href="https://github.com/ShaheerSaud2004/clamshell" target="_blank" rel="noreferrer">
-            Online demo · the real one reads a MacBook&apos;s lid ↗
+            Online demo · the real one reads a MacBook&apos;s lid <Icon name="open_in_new" className="!text-[14px]" />
           </a>
         ) : null}
         {phase === "answer" ? (
-          <button onClick={home} className="pill-btn px-4 py-1.5 text-sm">
-            New question
+          <button onClick={home} className="pill-btn flex items-center gap-1 py-1.5 pl-3 pr-4 text-sm">
+            <Icon name="add" className="!text-[18px]" /> New question
           </button>
         ) : null}
       </header>
@@ -193,7 +197,7 @@ function App() {
         {phase === "home" ? (
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
             <div className="bento rise col-span-2 flex flex-col justify-between gap-8 p-7 sm:p-9 md:row-span-2">
-              <span className="kicker">Your lid is the zoom</span>
+              <span className="kicker flex items-center gap-1.5"><Icon name="zoom_in" className="!text-[15px]" /> Your lid is the zoom</span>
               <h1 className="big text-5xl sm:text-7xl">
                 Close it for the TL;DR.
                 <br />
@@ -203,7 +207,7 @@ function App() {
             </div>
             <div className="col-span-2 md:col-span-1 md:row-span-2">{lidTile}</div>
             <div className="bento bento-blue rise col-span-2 flex flex-col justify-between gap-4 p-6 md:col-span-1 md:row-span-2" style={{ animationDelay: "120ms" }}>
-              <span className="kicker !text-white/70">Four ways</span>
+              <span className="kicker flex items-center gap-1.5 !text-white/70"><Icon name="layers" className="!text-[15px]" /> Four ways</span>
               <ul className="grid gap-2.5">
                 {[...LEVELS].reverse().map((l) => (
                   <li key={l.id} className="flex items-baseline justify-between">
@@ -223,7 +227,7 @@ function App() {
                   animate={{ y: homeIndex === k ? -6 : 0 }}
                   className={`bento bento-hover flex flex-col items-start gap-6 p-5 text-left ${homeIndex === k ? "!bg-ink text-white" : ""}`}
                 >
-                  <span className="text-3xl">{p.emoji}</span>
+                  <Icon name={p.icon} fill className="!text-[34px]" />
                   <span className="text-base font-bold">{p.label}</span>
                 </motion.button>
               ))}
@@ -243,8 +247,8 @@ function App() {
                 placeholder="…or ask your own question"
                 className="min-w-0 flex-1 bg-transparent px-4 py-3 text-[16px] outline-none placeholder:text-muted"
               />
-              <span className="hidden text-xs text-muted sm:block">tilt to pick · nod to ask</span>
-              <button className="pill-btn px-6 py-3 text-sm">Ask</button>
+              <span className="hidden items-center gap-1 text-xs text-muted sm:flex"><Icon name="swap_vert" className="!text-[16px]" /> tilt to pick · nod to ask</span>
+              <button className="pill-btn flex items-center gap-1 py-3 pl-4 pr-5 text-sm"><Icon name="arrow_upward" className="!text-[18px]" /> Ask</button>
             </form>
           </div>
         ) : (
@@ -284,13 +288,13 @@ function App() {
         <div className="fixed inset-x-0 bottom-4 z-40 flex justify-center px-4">
           <div className="flex items-center gap-1 rounded-full bg-white p-1.5 shadow-[0_10px_30px_-10px_rgb(0_0_0/0.3)]">
             <button onClick={() => nudge(-6)} className="rounded-full px-4 py-2 text-sm font-semibold text-muted hover:bg-[#f0f0f3]" aria-label="Close the lid a little">
-              ← close
+              <span className="flex items-center gap-1"><Icon name="keyboard_arrow_down" /> close</span>
             </button>
             <button onClick={nod} className="pill-btn px-6 py-2 text-sm" aria-label="Nod">
-              Nod
+              <span className="flex items-center gap-1"><Icon name="check" className="!text-[18px]" /> Nod</span>
             </button>
             <button onClick={() => nudge(6)} className="rounded-full px-4 py-2 text-sm font-semibold text-muted hover:bg-[#f0f0f3]" aria-label="Open the lid a little">
-              open →
+              <span className="flex items-center gap-1">open <Icon name="keyboard_arrow_up" /></span>
             </button>
           </div>
         </div>

@@ -114,6 +114,7 @@ export function LidProvider({ children }: { children: React.ReactNode }) {
   const steady = useRef<number | null>(null);
   const handlers = useRef<(() => void)[]>([]);
   const cooldown = useRef(0);
+  const settle = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const fireNod = useCallback(() => {
     const now = performance.now();
@@ -132,6 +133,16 @@ export function LidProvider({ children }: { children: React.ReactNode }) {
       h.push({ t: now, a });
       while (h.length && now - h[0].t > NOD_WINDOW) h.shift();
       setRaw(a);
+
+      // The sensor only reports changes, so once the lid stops there are no more
+      // readings. When it has been still for a moment, that's where it is.
+      clearTimeout(settle.current);
+      settle.current = setTimeout(() => {
+        if (steady.current !== a) {
+          steady.current = a;
+          setAngle(a);
+        }
+      }, 300);
 
       // Only adopt the angle when the lid is moving slowly: that is someone aiming, not nodding.
       const prev = h.length > 1 ? h[h.length - 2] : null;

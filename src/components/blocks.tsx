@@ -7,6 +7,12 @@ import { LEVELS, useLevel, useLidSlot, useWild, WildContext, type Level } from "
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type P<T> = ComponentRenderProps<T> & { statementId?: string; renderNode: (n: any) => React.ReactNode };
 
+const Icon = ({ name, className = "" }: { name: string; className?: string }) => (
+  <span aria-hidden className={`icon ${className}`}>
+    {name}
+  </span>
+);
+
 const cx = (...p: (string | false | null | undefined)[]) => p.filter(Boolean).join(" ");
 const WILD = ["bento-wild", "bento-wild-2", "bento-wild-3"];
 const tilt = (k: number) => ({ rotate: `${[-2, 1.5, -1, 2.5][k % 4]}deg` });
@@ -82,7 +88,7 @@ export function Dots() {
 export function TldrBlock({ props }: P<{ line: string; emoji?: string }>) {
   return (
     <div className="bento bento-blue flex min-h-[44vh] flex-col justify-between p-8 sm:p-10">
-      <span className="kicker !text-white/70">TL;DR</span>
+      <span className="kicker flex items-center gap-1.5 !text-white/70"><Icon name="bolt" className="!text-[15px]" /> TL;DR</span>
       <div>
         {props.emoji ? (
           <motion.span initial={{ scale: 0.5, rotate: -15 }} animate={{ scale: 1, rotate: 0 }} className="block text-7xl sm:text-8xl">
@@ -177,7 +183,7 @@ export function StepsBlock({ props }: P<{ title: string; items: string[] }>) {
   const items = (props.items ?? []).filter(Boolean);
   return (
     <div className={cx("bento p-7 md:col-span-2", wild ? "bento-wild" : "")} style={wild ? tilt(1) : undefined}>
-      <p className="big text-2xl">{props.title}</p>
+      <p className="big flex items-center gap-2 text-2xl"><Icon name="checklist" className="!text-[26px]" />{props.title}</p>
       <ol className="mt-4 grid gap-3">
         {items.map((s, k) => (
           <li key={k} className="flex items-start gap-3 text-[15px] leading-snug">
@@ -194,7 +200,7 @@ export function NoteBlock({ props }: P<{ text: string }>) {
   const wild = useWild();
   return (
     <div className={cx("bento flex flex-col justify-between gap-4 p-6 md:col-span-2", wild ? "bento-wild-2" : "bento-dark")} style={wild ? tilt(2) : undefined}>
-      <span className={cx("kicker", "!text-current opacity-60")}>Good to know</span>
+      <span className={cx("kicker flex items-center gap-1.5", "!text-current opacity-60")}><Icon name="lightbulb" className="!text-[15px]" /> Good to know</span>
       <p className="text-lg font-semibold leading-snug">{props.text}</p>
     </div>
   );
