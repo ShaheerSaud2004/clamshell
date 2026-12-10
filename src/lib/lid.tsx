@@ -24,7 +24,7 @@ type LidApi = {
   stopHelper: () => void;
 };
 
-export type HelperState = "off" | "searching" | "on";
+export type HelperState = "off" | "searching" | "on" | "no-sensor";
 export const HELPER_URL = "http://127.0.0.1:4848/lid";
 const REMEMBER = "clamshell-helper";
 
@@ -227,7 +227,8 @@ export function LidProvider({ children }: { children: React.ReactNode }) {
     const connect = () => {
       es = new EventSource(HELPER_URL);
       es.onmessage = (e) => {
-        const msg = JSON.parse(e.data) as { angle?: number };
+        const msg = JSON.parse(e.data) as { angle?: number; error?: string };
+        if (msg.error === "no-sensor") return setHelper("no-sensor");
         if (typeof msg.angle !== "number") return;
         localStorage.setItem(REMEMBER, "1");
         setHelper("on");

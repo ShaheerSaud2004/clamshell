@@ -15,7 +15,7 @@ let port: UInt16 = 4848
 let sites = ["https://web-production-a01fb379.up.railway.app"]
 
 func allowed(_ origin: String?) -> Bool {
-  guard let origin else { return true }  // not a browser page (curl, for example)
+  guard let origin = origin else { return true }  // not a browser page (curl, for example)
   return sites.contains(origin) || origin.hasPrefix("http://localhost:") || origin.hasPrefix("http://127.0.0.1:")
 }
 
@@ -28,13 +28,17 @@ IOHIDManagerSetDeviceMatching(manager, [
 ] as CFDictionary)
 IOHIDManagerOpen(manager, IOOptionBits(kIOHIDOptionsTypeNone))
 
-guard let devices = IOHIDManagerCopyDevices(manager) as? Set<IOHIDDevice>, let device = devices.first else {
-  print("This Mac has no lid-angle sensor Clamshell can read (it needs a recent MacBook Pro or Air).")
-  print("You can still use the website with the arrow keys.")
-  exit(2)
+let device = (IOHIDManagerCopyDevices(manager) as? Set<IOHIDDevice>)?.first
+if device == nil {
+  print("")
+  print("  This Mac has no lid-angle sensor Clamshell can read.")
+  print("  It needs a MacBook Pro from 2019 or later, or an Apple-silicon MacBook Air.")
+  print("  The website will say so too. You can still use it with the arrow keys.")
+  print("")
 }
 
 func readAngle() -> Int? {
+  guard let device = device else { return nil }
   var report = [UInt8](repeating: 0, count: 8)
   var length = CFIndex(report.count)
   guard IOHIDDeviceGetReport(device, kIOHIDReportTypeFeature, 1, &report, &length) == kIOReturnSuccess, length >= 3 else { return nil }
@@ -59,7 +63,7 @@ func send(_ c: NWConnection, _ text: String, then: (() -> Void)? = nil) {
 }
 
 func cors(_ origin: String?) -> String {
-  guard let origin else { return "" }
+  guard let origin = origin else { return "" }
   return "Access-Control-Allow-Origin: \(origin)\r\nAccess-Control-Allow-Private-Network: true\r\nAccess-Control-Allow-Methods: GET\r\nVary: Origin\r\n"
 }
 
@@ -70,7 +74,7 @@ func handle(_ c: NWConnection) {
   }
   c.start(queue: queue)
   c.receive(minimumIncompleteLength: 1, maximumLength: 16_384) { data, _, _, _ in
-    guard let data, let request = String(data: data, encoding: .utf8) else { return drop(c) }
+    guard let data = data, let request = String(data: data, encoding: .utf8) else { return drop(c) }
     let lines = request.components(separatedBy: "\r\n")
     let parts = (lines.first ?? "").split(separator: " ")
     let method = parts.first.map(String.init) ?? ""
@@ -87,7 +91,8 @@ func handle(_ c: NWConnection) {
       return send(c, "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n") { c.cancel() }
     }
     let head = "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-store\r\n\(cors(origin))Connection: keep-alive\r\n\r\n"
-    send(c, head + "retry: 1500\n\n" + (last >= 0 ? "data: {\"angle\":\(last)}\n\n" : ""))
+    let first = device == nil ? "data: {\"error\":\"no-sensor\"}\n\n" : (last >= 0 ? "data: {\"angle\":\(last)}\n\n" : "")
+    send(c, head + "retry: 1500\n\n" + first)
     clients.append(c)
   }
 }
@@ -100,13 +105,19 @@ listener.newConnectionHandler = handle
 listener.stateUpdateHandler = { state in
   switch state {
   case .ready:
+    if device == nil { return }
     print("")
     print("  Clamshell can feel your lid now (\(last)°).")
-    print("  Go back to the website and move your screen. Leave this window open.")
+    print("  Go back to the Clamshell page in Chrome and move your screen.")
+    print("  If Chrome asks to look for devices on your network, click Allow.")
+    print("  Leave this window open while you use it.")
     print("  Press Control-C to stop.")
     print("")
   case .failed:
-    print("Port \(port) is busy. Is the Clamshell lid helper already running in another window?")
+    print("")
+    print("  Clamshell's lid helper is already running in another Terminal window.")
+    print("  You don't need a second one: go back to the Clamshell page and move your screen.")
+    print("")
     exit(1)
   default: break
   }

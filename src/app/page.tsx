@@ -332,24 +332,66 @@ function App() {
 
 const COMMAND = "curl -fsSL https://web-production-a01fb379.up.railway.app/lid.sh | sh";
 
+type Env = { mac: boolean; browser: "chrome" | "safari" | "firefox" | "brave" | "other" };
+
+function detectEnv(): Env {
+  const ua = navigator.userAgent;
+  const touch = navigator.maxTouchPoints > 1;
+  const mac = /Mac/.test(navigator.platform || ua) && !touch;
+  const brave = "brave" in navigator;
+  const browser = brave ? "brave" : /Firefox/.test(ua) ? "firefox" : /Chrome|Chromium|Edg\//.test(ua) ? "chrome" : /Safari/.test(ua) ? "safari" : "other";
+  return { mac, browser };
+}
+
 function LidSetup({ helper, angle, onFind, onStop, onClose }: { helper: HelperState; angle: number | null; onFind: () => void; onStop: () => void; onClose: () => void }) {
   const [copied, setCopied] = useState(false);
-  useEffect(() => onFind(), [onFind]);
+  const [env] = useState<Env>(() => (typeof window === "undefined" ? { mac: true, browser: "chrome" } : detectEnv()));
+  const [waited, setWaited] = useState(0);
+  const blocked = !env.mac || env.browser === "safari";
+  useEffect(() => {
+    if (!blocked) onFind();
+  }, [onFind, blocked]);
+  useEffect(() => {
+    if (helper === "on" || blocked) return;
+    const id = setInterval(() => setWaited((w) => w + 1), 1000);
+    return () => clearInterval(id);
+  }, [helper, blocked]);
   // Once the lid comes through, let it sink in, then get out of the way.
   useEffect(() => {
     if (helper !== "on") return;
     const t = setTimeout(onClose, 2200);
     return () => clearTimeout(t);
   }, [helper, onClose]);
-  const copy = () => {
-    void navigator.clipboard.writeText(COMMAND);
+  const copy = (text: string) => {
+    void navigator.clipboard.writeText(text);
     setCopied(true);
     setTimeout(() => setCopied(false), 1800);
   };
-  const steps = [
-    { icon: "terminal", title: "Open Terminal", body: "Press ⌘ Space, type Terminal, press Return." },
-    { icon: "content_paste", title: "Paste this and press Return", body: null },
-    { icon: "laptop_mac", title: "Move your screen", body: "This page finds your lid by itself. Chrome may ask to let the site use devices on your network: click Allow." },
+  const steps: { icon: string; title: string; body: React.ReactNode }[] = [
+    { icon: "terminal", title: "Open Terminal", body: <>Press <Kbd>⌘</Kbd> <Kbd>Space</Kbd>, type <b>Terminal</b>, press <Kbd>Return</Kbd>.</> },
+    {
+      icon: "content_paste",
+      title: "Paste this into Terminal and press Return",
+      body: (
+        <>
+          <button onClick={() => copy(COMMAND)} className="mt-2 flex w-full items-center gap-3 rounded-2xl bg-ink px-4 py-3 text-left font-mono text-[13px] text-white hover:bg-black">
+            <span className="min-w-0 flex-1 break-all">{COMMAND}</span>
+            <span className="flex shrink-0 items-center gap-1 font-sans text-xs font-semibold text-white/70">
+              <Icon name={copied ? "check" : "content_copy"} className="!text-[16px]" /> {copied ? "Copied" : "Copy"}
+            </span>
+          </button>
+          <span className="mt-2 block">
+            The first time, it builds for about 20 seconds. If a window asks to install <b>command line developer tools</b>, click Install, wait for it to finish,
+            then paste the command again.
+          </span>
+        </>
+      ),
+    },
+    {
+      icon: "check_circle",
+      title: "Wait for “Clamshell can feel your lid now”",
+      body: <>Then come back to this page. If Chrome asks to <b>look for devices on your local network</b>, click <b>Allow</b>. Keep Terminal open while you play.</>,
+    },
   ];
   return (
     <motion.div
@@ -378,46 +420,75 @@ function LidSetup({ helper, angle, onFind, onStop, onClose }: { helper: HelperSt
         <h2 className="big mt-4 text-3xl">Let this page feel your MacBook&apos;s hinge.</h2>
         <p className="mt-2 text-[15px] leading-relaxed text-muted">
           A website can&apos;t read the lid sensor by itself, so a small helper runs on your Mac and passes the angle to this page. Only this site can read it, and
-          it stops when you close Terminal.
+          it stops when you close Terminal. Takes about a minute.
         </p>
 
-        <ol className="mt-6 grid gap-4">
-          {steps.map((st, i) => (
-            <li key={st.title} className="flex gap-4">
-              <span className="grid size-9 shrink-0 place-items-center rounded-full bg-ink text-sm font-bold text-white">{i + 1}</span>
-              <div className="min-w-0 flex-1">
-                <p className="font-bold">{st.title}</p>
-                {st.body ? (
-                  <p className="text-sm text-muted">{st.body}</p>
+        {!env.mac ? (
+          <Notice tone="warn" icon="desktop_access_disabled" title="This part needs a MacBook">
+            The lid sensor is a MacBook thing. On this device, use <Kbd>↑</Kbd> <Kbd>↓</Kbd> to tilt and <Kbd>Return</Kbd> to nod, or the buttons at the bottom of the
+            page. Everything else works the same.
+          </Notice>
+        ) : env.browser === "safari" ? (
+          <Notice tone="warn" icon="public_off" title="Safari can't do this part">
+            Safari won&apos;t let a website talk to a helper on your Mac. Open this page in <b>Chrome</b>, Arc or Edge, then click “Use your MacBook&apos;s lid” again.
+            <button onClick={() => copy(location.href)} className="mt-3 flex items-center gap-1 rounded-full bg-ink px-4 py-2 text-xs font-semibold text-white">
+              <Icon name={copied ? "check" : "link"} className="!text-[16px]" /> {copied ? "Copied" : "Copy this page's link"}
+            </button>
+          </Notice>
+        ) : (
+          <>
+            <ol className="mt-6 grid gap-4">
+              {steps.map((st, i) => (
+                <li key={st.title} className="flex gap-4">
+                  <span className="grid size-9 shrink-0 place-items-center rounded-full bg-ink text-sm font-bold text-white">{i + 1}</span>
+                  <div className="min-w-0 flex-1">
+                    <p className="font-bold">{st.title}</p>
+                    <div className="text-sm leading-relaxed text-muted">{st.body}</div>
+                  </div>
+                </li>
+              ))}
+            </ol>
+
+            {helper === "no-sensor" ? (
+              <Notice tone="warn" icon="sensors_off" title="Your Mac doesn't have a lid sensor Clamshell can read">
+                Not every MacBook has one (it&apos;s mostly newer MacBook Pros and Airs). You can still use everything with <Kbd>↑</Kbd> <Kbd>↓</Kbd> and{" "}
+                <Kbd>Return</Kbd>. Press Control-C in Terminal to stop the helper.
+              </Notice>
+            ) : (
+              <div className={`mt-6 flex items-center gap-3 rounded-2xl p-4 ${helper === "on" ? "bg-[#e8f8ec] text-[#1d6b33]" : "bg-[#f5f5f7] text-muted"}`}>
+                {helper === "on" ? (
+                  <>
+                    <Icon name="check_circle" fill className="!text-[22px]" />
+                    <span className="flex-1 font-semibold">Connected. Your lid is at {angle}°. Move your screen!</span>
+                    <button onClick={onStop} className="text-xs font-semibold underline">Disconnect</button>
+                  </>
                 ) : (
-                  <button onClick={copy} className="mt-2 flex w-full items-center gap-3 rounded-2xl bg-ink px-4 py-3 text-left font-mono text-[13px] text-white hover:bg-black">
-                    <span className="min-w-0 flex-1 break-all">{COMMAND}</span>
-                    <span className="flex shrink-0 items-center gap-1 font-sans text-xs font-semibold text-white/70">
-                      <Icon name={copied ? "check" : "content_copy"} className="!text-[16px]" /> {copied ? "Copied" : "Copy"}
-                    </span>
-                  </button>
+                  <>
+                    <span className="size-2.5 animate-pulse rounded-full bg-blue" />
+                    <span className="flex-1 text-sm font-semibold">Waiting for your lid… this page connects by itself.</span>
+                  </>
                 )}
               </div>
-            </li>
-          ))}
-        </ol>
+            )}
 
-        <div className={`mt-6 flex items-center gap-3 rounded-2xl p-4 ${helper === "on" ? "bg-[#e8f8ec] text-[#1d6b33]" : "bg-[#f5f5f7] text-muted"}`}>
-          {helper === "on" ? (
-            <>
-              <Icon name="check_circle" fill className="!text-[22px]" />
-              <span className="flex-1 font-semibold">Connected. Your lid is at {angle}°.</span>
-              <button onClick={onStop} className="text-xs font-semibold underline">Disconnect</button>
-            </>
-          ) : (
-            <>
-              <span className="size-2.5 animate-pulse rounded-full bg-blue" />
-              <span className="flex-1 text-sm font-semibold">Waiting for your lid…</span>
-            </>
-          )}
-        </div>
+            {helper !== "on" && helper !== "no-sensor" && waited >= 30 ? (
+              <Notice tone="info" icon="help" title="Still waiting? Check these">
+                <ul className="mt-1 list-disc space-y-1.5 pl-5">
+                  <li>Terminal should say “Clamshell can feel your lid now”. If it shows anything else, follow what it says, then paste the command again.</li>
+                  <li>
+                    If you clicked <b>Block</b> on Chrome&apos;s network question: click the icon left of the address bar, set <b>Local network access</b> to Allow, then
+                    reload this page.
+                  </li>
+                  {env.browser === "brave" ? <li>In Brave, click the lion icon and turn Shields off for this site, then reload.</li> : null}
+                  {env.browser === "firefox" ? <li>Firefox can be strict about this. If it doesn&apos;t connect, open this page in Chrome.</li> : null}
+                </ul>
+              </Notice>
+            ) : null}
+          </>
+        )}
+
         <p className="mt-4 text-xs text-muted">
-          Needs a recent MacBook Pro or Air, Apple&apos;s command line tools (the command tells you if they&apos;re missing), and Chrome, Arc, Edge or Brave.{" "}
+          Works in Chrome, Arc, Edge and Brave on a MacBook with a lid sensor.{" "}
           <a className="underline" href="https://github.com/ShaheerSaud2004/clamshell/blob/main/public/lid/helper.swift" target="_blank" rel="noreferrer">
             Read the helper&apos;s code
           </a>
@@ -425,6 +496,22 @@ function LidSetup({ helper, angle, onFind, onStop, onClose }: { helper: HelperSt
         </p>
       </motion.div>
     </motion.div>
+  );
+}
+
+function Kbd({ children }: { children: React.ReactNode }) {
+  return <kbd className="rounded-md border border-[#d2d2d7] bg-white px-1.5 py-0.5 font-sans text-[12px] font-semibold text-ink">{children}</kbd>;
+}
+
+function Notice({ tone, icon, title, children }: { tone: "warn" | "info"; icon: string; title: string; children: React.ReactNode }) {
+  return (
+    <div className={`mt-6 flex gap-3 rounded-2xl p-4 text-sm leading-relaxed ${tone === "warn" ? "bg-[#fff4e5] text-[#7a4a00]" : "bg-[#eef4ff] text-[#1d3f73]"}`}>
+      <Icon name={icon} className="!text-[22px]" />
+      <div className="min-w-0 flex-1">
+        <p className="font-bold">{title}</p>
+        <div className="mt-1">{children}</div>
+      </div>
+    </div>
   );
 }
 
