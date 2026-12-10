@@ -1,0 +1,199 @@
+"use client";
+
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+
+/** The comfortable part of the hinge's travel, in degrees. Controls map onto this range. */
+export const RANGE = { lo: 72, hi: 132 };
+
+export type LidStatus = "connecting" | "live" | "keyboard" | "no-sensor";
+
+type LidApi = {
+  /** angle that only moves when the lid moves slowly, so a nod doesn't disturb values */
+  angle: number | null;
+  raw: number | null;
+  status: LidStatus;
+  /** register the handler that receives nods; returns an unsubscribe */
+  onNod: (fn: () => void) => () => void;
+  nodAt: number;
+};
+
+const LidContext = createContext<LidApi | null>(null);
+
+export function useLid() {
+  const ctx = useContext(LidContext);
+  if (!ctx) throw new Error("useLid outside LidProvider");
+  return ctx;
+}
+
+/* ---------- sounds: a hinge should click ---------- */
+
+let audio: AudioContext | null = null;
+function ctx() {
+  if (typeof window === "undefined") return null;
+  audio ??= new AudioContext();
+  if (audio.state === "suspended") void audio.resume();
+  return audio;
+}
+
+export function tick(pitch = 1) {
+  const a = ctx();
+  if (!a) return;
+  const t = a.currentTime;
+  const o = a.createOscillator();
+  const g = a.createGain();
+  o.type = "triangle";
+  o.frequency.setValueAtTime(1400 * pitch, t);
+  o.frequency.exponentialRampToValueAtTime(500 * pitch, t + 0.03);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.12, t + 0.003);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+  o.connect(g).connect(a.destination);
+  o.start(t);
+  o.stop(t + 0.06);
+}
+
+export function chime() {
+  const a = ctx();
+  if (!a) return;
+  const t = a.currentTime;
+  [660, 990].forEach((f, i) => {
+    const o = a.createOscillator();
+    const g = a.createGain();
+    o.type = "sine";
+    o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t + i * 0.07);
+    g.gain.exponentialRampToValueAtTime(0.16, t + i * 0.07 + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + i * 0.07 + 0.35);
+    o.connect(g).connect(a.destination);
+    o.start(t + i * 0.07);
+    o.stop(t + i * 0.07 + 0.4);
+  });
+}
+
+/* ---------- the provider ---------- */
+
+const NOD_DEPTH = 14; // degrees the lid has to dip
+const NOD_WINDOW = 1100; // ms for the whole dip-and-return
+const SLOW = 45; // deg/s: slower than this counts as "aiming"
+
+export function LidProvider({ children }: { children: React.ReactNode }) {
+  const [raw, setRaw] = useState<number | null>(null);
+  const [angle, setAngle] = useState<number | null>(null);
+  const [status, setStatus] = useState<LidStatus>("connecting");
+  const [nodAt, setNodAt] = useState(0);
+  const history = useRef<{ t: number; a: number }[]>([]);
+  const steady = useRef<number | null>(null);
+  const handlers = useRef<(() => void)[]>([]);
+  const cooldown = useRef(0);
+
+  const fireNod = useCallback(() => {
+    const now = performance.now();
+    if (now < cooldown.current) return;
+    cooldown.current = now + 700;
+    history.current = [];
+    setNodAt(Date.now());
+    chime();
+    handlers.current.at(-1)?.();
+  }, []);
+
+  const feed = useCallback(
+    (a: number) => {
+      const now = performance.now();
+      const h = history.current;
+      h.push({ t: now, a });
+      while (h.length && now - h[0].t > NOD_WINDOW) h.shift();
+      setRaw(a);
+
+      // Only adopt the angle when the lid is moving slowly: that is someone aiming, not nodding.
+      const prev = h.length > 1 ? h[h.length - 2] : null;
+      const speed = prev ? Math.abs(a - prev.a) / Math.max(1, now - prev.t) * 1000 : 0;
+      const sinceFast = h.some((p, i) => i > 0 && Math.abs(p.a - h[i - 1].a) / Math.max(1, p.t - h[i - 1].t) * 1000 > SLOW * 2);
+      if (steady.current === null || (speed < SLOW && !sinceFast) || Math.abs(a - steady.current) < 1.5) {
+        if (steady.current !== a) {
+          steady.current = a;
+          setAngle(a);
+        }
+      }
+
+      // A nod: from a level, down by NOD_DEPTH, and back up to within a few degrees, quickly.
+      if (h.length > 3) {
+        let minI = 0;
+        h.forEach((p, i) => p.a < h[minI].a && (minI = i));
+        const before = h.slice(0, minI + 1);
+        const peak = Math.max(...before.map((p) => p.a));
+        const dip = h[minI].a;
+        if (minI > 0 && minI < h.length - 1 && peak - dip >= NOD_DEPTH && a >= peak - 6) fireNod();
+      }
+    },
+    [fireNod],
+  );
+
+  // The hinge, streamed from the Mac.
+  useEffect(() => {
+    let es: EventSource | null = null;
+    let retry: ReturnType<typeof setTimeout>;
+    const connect = () => {
+      es = new EventSource("/api/lid");
+      es.onmessage = (e) => {
+        const msg = JSON.parse(e.data) as { angle?: number; error?: string };
+        if (typeof msg.angle === "number") {
+          setStatus((s) => (s === "keyboard" ? s : "live"));
+          feed(msg.angle);
+        } else if (msg.error) setStatus((s) => (s === "keyboard" ? s : "no-sensor"));
+      };
+      es.onerror = () => {
+        es?.close();
+        retry = setTimeout(connect, 1500);
+      };
+    };
+    connect();
+    return () => {
+      es?.close();
+      clearTimeout(retry);
+    };
+  }, [feed]);
+
+  // Keyboard stand-in for rehearsing without a MacBook: arrows tilt, Enter nods.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement)?.closest("input, textarea")) return;
+      if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+        e.preventDefault();
+        setStatus("keyboard");
+        const next = Math.max(0, Math.min(180, (steady.current ?? 105) + (e.key === "ArrowUp" ? 3 : -3)));
+        steady.current = next;
+        setRaw(next);
+        setAngle(next);
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        fireNod();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [fireNod]);
+
+  const onNod = useCallback((fn: () => void) => {
+    handlers.current.push(fn);
+    return () => {
+      handlers.current = handlers.current.filter((h) => h !== fn);
+    };
+  }, []);
+
+  return <LidContext.Provider value={{ angle, raw, status, onNod, nodAt }}>{children}</LidContext.Provider>;
+}
+
+/* ---------- mapping the hinge onto values ---------- */
+
+export const fraction = (angle: number) => Math.max(0, Math.min(1, (angle - RANGE.lo) / (RANGE.hi - RANGE.lo)));
+
+/** Index into n bands along the hinge, with a little stickiness so it doesn't flicker on a border. */
+export function band(angle: number, n: number, current: number | null) {
+  const f = fraction(angle) * n;
+  let i = Math.min(n - 1, Math.floor(f));
+  if (current !== null && current !== i) {
+    const edge = i > current ? i : current; // the border between them, in band units
+    if (Math.abs(f - edge) < 0.18) i = current;
+  }
+  return i;
+}

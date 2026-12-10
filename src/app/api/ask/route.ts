@@ -1,0 +1,91 @@
+import Anthropic from "@anthropic-ai/sdk";
+import OpenAI from "openai";
+import { systemPrompt, userText, type Answer } from "@/lib/prompt";
+
+export const maxDuration = 60;
+
+type Provider = { name: string; model: string; kind: "anthropic" | "openai"; key: string; baseURL?: string };
+
+function provider(): Provider | null {
+  const env = process.env;
+  const model = env.CLAMSHELL_MODEL;
+  if (env.ANTHROPIC_API_KEY) return { name: "Anthropic", kind: "anthropic", key: env.ANTHROPIC_API_KEY, model: model ?? "claude-sonnet-5-5" };
+  if (env.THESYS_API_KEY)
+    return { name: "OpenUI Gateway", kind: "openai", key: env.THESYS_API_KEY, baseURL: "https://api.thesys.dev/v1", model: model ?? "google/gemini-3.6-flash-free" };
+  if (env.OPENAI_API_KEY) return { name: "OpenAI", kind: "openai", key: env.OPENAI_API_KEY, model: model ?? "gpt-5" };
+  if (env.GEMINI_API_KEY)
+    return { name: "Gemini", kind: "openai", key: env.GEMINI_API_KEY, baseURL: "https://generativelanguage.googleapis.com/v1beta/openai/", model: model ?? "gemini-2.5-flash" };
+  return null;
+}
+
+function friendly(err: unknown) {
+  const status = (err as { status?: number })?.status;
+  if (status === 429) return "The model is out of breath. Give it a minute.";
+  if (status === 401 || status === 403) return "The model key was rejected.";
+  return "The model stopped responding. Try again.";
+}
+
+async function* fromAnthropic(p: Provider, text: string) {
+  const stream = new Anthropic({ apiKey: p.key }).messages.stream({
+    model: p.model,
+    max_tokens: 2000,
+    system: systemPrompt,
+    messages: [{ role: "user", content: text }],
+  });
+  for await (const e of stream) if (e.type === "content_block_delta" && e.delta.type === "text_delta") yield e.delta.text;
+}
+
+async function* fromOpenAI(p: Provider, text: string) {
+  const stream = await new OpenAI({ apiKey: p.key, baseURL: p.baseURL }).chat.completions.create({
+    model: p.model,
+    stream: true,
+    messages: [
+      { role: "system", content: systemPrompt },
+      { role: "user", content: text },
+    ],
+  });
+  for await (const chunk of stream) {
+    const d = chunk.choices[0]?.delta?.content;
+    if (d) yield d;
+  }
+}
+
+export async function GET() {
+  const p = provider();
+  return Response.json({ ready: !!p, provider: p?.name ?? null });
+}
+
+export async function POST(request: Request) {
+  const p = provider();
+  if (!p) return Response.json({ message: "Add THESYS_API_KEY (or another model key) to .env.local and restart." }, { status: 503 });
+  let body: { request?: unknown; answers?: unknown };
+  try {
+    body = await request.json();
+  } catch {
+    return Response.json({ message: "Send JSON." }, { status: 400 });
+  }
+  const ask = typeof body.request === "string" ? body.request.slice(0, 300).trim() : "";
+  if (!ask) return Response.json({ message: "Ask something first." }, { status: 400 });
+  const answers = Array.isArray(body.answers)
+    ? (body.answers as Answer[]).slice(0, 8).map((a) => ({ label: String(a?.label ?? "").slice(0, 120), value: String(a?.value ?? "").slice(0, 80) }))
+    : undefined;
+
+  const text = userText({ request: ask, answers });
+  const source = p.kind === "anthropic" ? fromAnthropic(p, text) : fromOpenAI(p, text);
+  const enc = new TextEncoder();
+  return new Response(
+    new ReadableStream<Uint8Array>({
+      async start(controller) {
+        try {
+          for await (const chunk of source) controller.enqueue(enc.encode(chunk));
+        } catch (err) {
+          console.error("[ask]", err);
+          controller.enqueue(enc.encode(`\n@@error ${friendly(err)}`));
+        } finally {
+          controller.close();
+        }
+      },
+    }),
+    { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } },
+  );
+}

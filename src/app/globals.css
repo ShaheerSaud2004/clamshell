@@ -1,0 +1,51 @@
+@import "tailwindcss";
+
+:root {
+  --ink: #12110f;
+  --cream: #f4ecdd;
+  --amber: #f2b33d;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-instrument), "Iowan Old Style", Georgia, serif;
+  --color-ink: var(--ink);
+  --color-cream: var(--cream);
+  --color-amber: var(--amber);
+}
+
+html,
+body {
+  background: var(--ink);
+}
+
+body {
+  color: var(--cream);
+  font-family: var(--font-sans);
+  background:
+    radial-gradient(900px 500px at 80% -10%, rgb(242 179 61 / 0.12), transparent 60%),
+    radial-gradient(700px 500px at -10% 110%, rgb(244 236 221 / 0.06), transparent 60%), var(--ink);
+  background-attachment: fixed;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: 999px;
+  border: 1px solid rgb(255 255 255 / 0.12);
+  padding: 0.4rem 0.85rem;
+  font-size: 0.8rem;
+  color: rgb(244 236 221 / 0.7);
+}
+.chip .dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 999px;
+  background: rgb(244 236 221 / 0.35);
+}
+.chip-live .dot {
+  background: #5ee08a;
+  box-shadow: 0 0 10px #5ee08a;
+}
