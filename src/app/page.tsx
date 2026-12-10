@@ -69,32 +69,35 @@ function Hinge({ angle, size = 220 }: { angle: number | null; size?: number }) {
 function Backdrop({ angle }: { angle: number | null }) {
   const f = angle === null ? 0.5 : Math.max(0, Math.min(1, (angle - 60) / 90));
   const spring = { type: "spring", stiffness: 40, damping: 18 } as const;
+  const glow = (c: string) => `radial-gradient(closest-side, ${c}, transparent)`;
   return (
-    <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
+    <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-black">
+      {/* the orange light behind the glass; it swings as the lid opens */}
       <motion.div
-        className="absolute size-[46rem] rounded-full blur-[110px]"
-        style={{ background: "radial-gradient(circle, #f2b33d 0%, rgb(242 120 40 / 0.6) 45%, transparent 70%)" }}
-        animate={{ x: `${-10 + f * 50}vw`, y: `${-20 + (1 - f) * 30}vh`, opacity: 0.55 + f * 0.25 }}
+        className="absolute left-[-20vw] top-[5vh] h-[55vh] w-[90vw] rounded-full blur-[60px]"
+        style={{ background: glow("hsl(25 100% 52%)"), rotate: -18 }}
+        animate={{ x: `${f * 40}vw`, y: `${(1 - f) * 25}vh`, opacity: 0.85 + f * 0.15 }}
         transition={spring}
       />
       <motion.div
-        className="absolute right-0 size-[40rem] rounded-full blur-[120px]"
-        style={{ background: "radial-gradient(circle, #c04bff 0%, rgb(120 60 255 / 0.5) 50%, transparent 72%)" }}
-        animate={{ x: `${10 - f * 30}vw`, y: `${30 - f * 25}vh`, opacity: 0.45 + (1 - f) * 0.25 }}
+        className="absolute right-[-25vw] top-[35vh] h-[50vh] w-[80vw] rounded-full blur-[70px]"
+        style={{ background: glow("hsl(18 95% 45%)"), rotate: -12 }}
+        animate={{ x: `${-f * 30}vw`, y: `${-f * 15}vh`, opacity: 0.7 + (1 - f) * 0.3 }}
         transition={spring}
       />
       <motion.div
-        className="absolute bottom-0 left-1/4 size-[38rem] rounded-full blur-[120px]"
-        style={{ background: "radial-gradient(circle, #23d5c4 0%, rgb(30 140 255 / 0.45) 50%, transparent 72%)" }}
-        animate={{ x: `${f * 25}vw`, y: `${20 - f * 10}vh`, opacity: 0.3 + f * 0.2 }}
-        transition={spring}
+        className="absolute left-[30vw] top-[55vh] h-[40vh] w-[50vw] rounded-full blur-[80px]"
+        style={{ background: glow("hsl(32 100% 55%)") }}
+        animate={{ x: ["0vw", "8vw", "0vw"], opacity: [0.55, 0.75, 0.55] }}
+        transition={{ duration: 12, repeat: Infinity, ease: "easeInOut" }}
       />
-      <motion.div
-        className="absolute size-[30rem] rounded-full blur-[100px]"
-        style={{ background: "radial-gradient(circle, #ff5f8a 0%, transparent 70%)" }}
-        animate={{ x: ["60vw", "70vw", "60vw"], y: ["60vh", "50vh", "60vh"], opacity: 0.25 }}
-        transition={{ duration: 14, repeat: Infinity, ease: "easeInOut" }}
-      />
+      {/* black falloff toward the edges, as in the reference */}
+      <div className="absolute inset-0 bg-[radial-gradient(130%_100%_at_50%_45%,transparent_50%,#000_100%)]" />
+      <div className="flutes">
+        {Array.from({ length: 16 }, (_, i) => (
+          <span key={i} />
+        ))}
+      </div>
       <div className="grain" />
     </div>
   );
@@ -269,7 +272,7 @@ function App() {
             {phase === "home" ? (
               <motion.div key="home" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
                 <p className="text-xs uppercase tracking-[0.25em] text-amber">No keyboard. No mouse.</p>
-                <h1 className="mt-4 font-serif text-6xl leading-[0.95] text-cream sm:text-7xl">
+                <h1 className="mt-4 font-serif text-[2.6rem] leading-[0.98] text-cream sm:text-7xl">
                   Ask anything.
                   <br />
                   <span className="italic text-amber">Answer with your lid.</span>
@@ -307,9 +310,9 @@ function App() {
                     value={draft}
                     onChange={(e) => setDraft(e.target.value)}
                     placeholder="…or type your own question once"
-                    className="glass min-w-0 flex-1 rounded-2xl px-5 py-4 text-cream outline-none placeholder:text-cream/35 focus:border-amber/60"
+                    className="glass min-w-0 flex-1 rounded-full px-6 py-4 text-cream outline-none placeholder:text-cream/35 focus:border-amber/60"
                   />
-                  <button className="glass-cream rounded-2xl px-6 font-medium">Ask</button>
+                  <button className="glass-cream rounded-full px-7 font-semibold">Ask</button>
                 </form>
               </motion.div>
             ) : (
