@@ -17,6 +17,16 @@ Closing your laptop is already how you stop dealing with something. Here it's ho
 
 Tilt to pick a preset and **nod** (dip the lid about 15° and bring it back) to ask; nod again for a new question.
 
+## Screenshots
+
+![Home: pick a question by tilting the lid, or type your own](docs/home.jpg)
+
+The same answer ("Plan a week in Tokyo") at three lid angles:
+
+| Open, 108°: **Full** | Nearly shut, 42°: **TL;DR** | Pushed back, 135°: **Unhinged** |
+| --- | --- | --- |
+| ![Full](docs/full.jpg) | ![TL;DR](docs/tldr.jpg) | ![Unhinged](docs/unhinged.jpg) |
+
 ## How it works
 
 - `sensor/lid.swift` reads the lid-angle sensor (an Apple SPU HID device, vendor `0x05AC`, product `0x8104`, usage page `0x20`, usage `0x8A`) about 60 times a second.
