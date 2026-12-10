@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Mona_Sans } from "next/font/google";
 import "./globals.css";
+import "./laptop.css";
 
 const mona = Mona_Sans({ variable: "--font-mona", subsets: ["latin"], weight: "variable" });
 
