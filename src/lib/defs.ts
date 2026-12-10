@@ -2,6 +2,9 @@
 // No React in here so the route handler can import it.
 import { defineComponent } from "@openuidev/lang-core";
 import { z } from "zod/v4";
+import { ICON_HINT } from "./icons";
+
+const icon = () => z.string().optional().describe(ICON_HINT);
 
 /* ---------- pieces an answer is built from ---------- */
 
@@ -12,6 +15,7 @@ const Card = defineComponent({
     title: z.string(),
     body: z.string().describe("1 to 4 sentences, concrete."),
     tag: z.string().optional().describe("Tiny label above the title: 'The plan', 'Short version'"),
+    icon: icon(),
   }),
   component: null,
 });
@@ -21,7 +25,7 @@ const Grid = defineComponent({
   description: "2 to 6 small cards side by side: days of a trip, options compared, parts of an idea.",
   props: z.object({
     title: z.string(),
-    items: z.array(z.object({ title: z.string().describe("1 to 4 words"), body: z.string().describe("Up to 18 words"), tag: z.string().optional() })),
+    items: z.array(z.object({ title: z.string().describe("1 to 4 words"), body: z.string().describe("Up to 18 words"), tag: z.string().optional(), icon: icon() })),
   }),
   component: null,
 });
@@ -32,6 +36,7 @@ const Steps = defineComponent({
   props: z.object({
     title: z.string(),
     items: z.array(z.string()).describe("3 to 7 short imperative steps"),
+    icon: icon(),
   }),
   component: null,
 });
@@ -39,14 +44,14 @@ const Steps = defineComponent({
 const Stats = defineComponent({
   name: "Stats",
   description: "2 to 4 key numbers or facts side by side.",
-  props: z.object({ items: z.array(z.object({ label: z.string(), value: z.string().describe("Short: '¥15,000', '3 hrs', 'Low'") })) }),
+  props: z.object({ items: z.array(z.object({ label: z.string(), value: z.string().describe("Short: '¥15,000', '3 hrs', 'Low'"), icon: icon() })) }),
   component: null,
 });
 
 const Note = defineComponent({
   name: "Note",
   description: "One line of extra context or a caveat.",
-  props: z.object({ text: z.string() }),
+  props: z.object({ text: z.string(), icon: icon() }),
   component: null,
 });
 
@@ -59,7 +64,7 @@ const Tldr = defineComponent({
   description: "Lid nearly shut. The whole answer as one line, the thing to remember if you read nothing else.",
   props: z.object({
     line: z.string().describe("At most 12 words. The actual answer, not a summary of the question."),
-    emoji: z.string().optional().describe("One emoji that fits"),
+    icon: icon(),
   }),
   component: null,
 });

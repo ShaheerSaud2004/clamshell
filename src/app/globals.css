@@ -46,7 +46,7 @@ body:has(.is-wild) { background: #fff0f7; }
 .bento-wild-3 { background: linear-gradient(135deg, #3dffc5, #2997ff); color: #00213a; }
 
 .kicker { font-size: 11px; font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); }
-.big { font-weight: 800; letter-spacing: -0.035em; line-height: 1.02; }
+.big { font-weight: 750; letter-spacing: -0.018em; line-height: 1.12; text-wrap: balance; }
 
 .pill-btn { border-radius: 999px; background: var(--ink); color: #fff; font-weight: 600; transition: transform 0.15s, background 0.2s; }
 .pill-btn:hover { background: #000; }
@@ -88,3 +88,4 @@ body:has(.is-wild) { background: #fff0f7; }
   user-select: none;
 }
 .icon.fill { font-variation-settings: "FILL" 1, "wght" 500, "GRAD" 0, "opsz" 24; }
+.icon.fill-icon { font-variation-settings: "FILL" 1, "wght" 500, "GRAD" 0, "opsz" 24; }
