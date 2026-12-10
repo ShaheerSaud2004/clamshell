@@ -18,7 +18,15 @@ type LidApi = {
   /** on-screen stand-ins for phones and hosted demos */
   nudge: (delta: number) => void;
   nod: () => void;
+  /** the lid helper a visitor runs on their own Mac, for the online copy */
+  helper: HelperState;
+  findHelper: () => void;
+  stopHelper: () => void;
 };
+
+export type HelperState = "off" | "searching" | "on";
+export const HELPER_URL = "http://127.0.0.1:4848/lid";
+const REMEMBER = "clamshell-helper";
 
 const LidContext = createContext<LidApi | null>(null);
 
@@ -115,6 +123,7 @@ export function LidProvider({ children }: { children: React.ReactNode }) {
   const handlers = useRef<(() => void)[]>([]);
   const cooldown = useRef(0);
   const settle = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const [helper, setHelper] = useState<HelperState>("off");
 
   const fireNod = useCallback(() => {
     const now = performance.now();
@@ -204,6 +213,49 @@ export function LidProvider({ children }: { children: React.ReactNode }) {
     };
   }, [feed]);
 
+  // The online copy: a visitor can run the lid helper on their own Mac and the page reads it from there.
+  // Only looked for once they ask (or asked on an earlier visit), so other visitors never see a permission prompt.
+  useEffect(() => {
+    if (status === "online" && helper === "off" && localStorage.getItem(REMEMBER) === "1") setHelper("searching");
+  }, [status, helper]);
+
+  useEffect(() => {
+    if (helper === "off") return;
+    let es: EventSource | null = null;
+    let retry: ReturnType<typeof setTimeout>;
+    let stopped = false;
+    const connect = () => {
+      es = new EventSource(HELPER_URL);
+      es.onmessage = (e) => {
+        const msg = JSON.parse(e.data) as { angle?: number };
+        if (typeof msg.angle !== "number") return;
+        localStorage.setItem(REMEMBER, "1");
+        setHelper("on");
+        setStatus("live");
+        feed(msg.angle);
+      };
+      es.onerror = () => {
+        es?.close();
+        setHelper((h) => (h === "on" ? "searching" : h));
+        setStatus((s) => (s === "live" ? "online" : s));
+        if (!stopped) retry = setTimeout(connect, 2000);
+      };
+    };
+    connect();
+    return () => {
+      stopped = true;
+      es?.close();
+      clearTimeout(retry);
+    };
+  }, [helper === "off", feed]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const findHelper = useCallback(() => setHelper((h) => (h === "off" ? "searching" : h)), []);
+  const stopHelper = useCallback(() => {
+    localStorage.removeItem(REMEMBER);
+    setHelper("off");
+    setStatus((s) => (s === "live" ? "online" : s));
+  }, []);
+
   const nudge = useCallback((delta: number) => {
     setStatus((s) => (s === "online" ? s : "keyboard"));
     const next = Math.max(0, Math.min(180, (steady.current ?? 105) + delta));
@@ -235,7 +287,7 @@ export function LidProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  return <LidContext.Provider value={{ angle, raw, status, onNod, nodAt, nudge, nod: fireNod }}>{children}</LidContext.Provider>;
+  return <LidContext.Provider value={{ angle, raw, status, onNod, nodAt, nudge, nod: fireNod, helper, findHelper, stopHelper }}>{children}</LidContext.Provider>;
 }
 
 /* ---------- mapping the hinge onto values ---------- */

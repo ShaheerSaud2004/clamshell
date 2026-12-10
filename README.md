@@ -3,7 +3,14 @@
 **Your MacBook's lid is the zoom.** Close it for the TL;DR. Open it for everything. Push it all the way back and it goes unhinged.
 
 **Try it online:** https://web-production-a01fb379.up.railway.app
-(A server can't feel your lid, so the online copy uses ↑ ↓ and Enter, or on-screen buttons on a phone. For the real hinge, run it on your MacBook, below.)
+
+On a MacBook, the online copy can use your real lid. Click **Use your MacBook's lid**, then paste this into Terminal:
+
+```bash
+curl -fsSL https://web-production-a01fb379.up.railway.app/lid.sh | sh
+```
+
+It builds a small helper ([`public/lid/helper.swift`](public/lid/helper.swift)) that reads the lid sensor and shares the angle with the page over `http://127.0.0.1:4848`. It only listens on your own computer, only Clamshell's pages may read it, and it stops when you close Terminal. Without it, the arrow keys and Enter (or the on-screen buttons on a phone) stand in for the lid.
 
 A Wildcard entry for Burn the Chat, built on [OpenUI](https://www.openui.com).
 
@@ -65,6 +72,7 @@ wild = Unhinged([...])
 | Path | What's there |
 | --- | --- |
 | `sensor/lid.swift` | Reads the lid-angle sensor |
+| `public/lid.sh`, `public/lid/helper.swift` | The helper visitors run so the online copy can read their lid |
 | `src/app/api/lid/route.ts` | Streams lid angles to the browser |
 | `src/app/api/ask/route.ts` | Streams the model's OpenUI Lang, with rate limits |
 | `src/lib/defs.ts`, `src/lib/prompt.ts` | OpenUI component contracts and the system prompt |
@@ -99,7 +107,7 @@ No sensor? The arrow keys tilt a stand-in lid and Enter nods.
 
 ## Hosting it
 
-Off a Mac, or with `CLAMSHELL_ONLINE=1`, the app skips the sensor and shows the stand-in controls; that's how the online copy runs. `/api/ask` is rate limited per visitor (`CLAMSHELL_PER_USER_LIMIT`, default 8 per 10 minutes) and per day (`CLAMSHELL_DAILY_LIMIT`, default 50).
+Off a Mac, or with `CLAMSHELL_ONLINE=1`, the app skips its own sensor and shows the stand-in controls; that's how the online copy runs. Visitors can connect their own lid with the helper above (`public/lid.sh` downloads and builds `public/lid/helper.swift`; to host your own copy, change the site address in both). `/api/ask` is rate limited per visitor (`CLAMSHELL_PER_USER_LIMIT`, default 8 per 10 minutes) and per day (`CLAMSHELL_DAILY_LIMIT`, default 50).
 
 ## Thanks
 

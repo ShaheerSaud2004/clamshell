@@ -5,7 +5,7 @@ import { Renderer } from "@openuidev/react-lang";
 import { AnimatePresence, motion } from "framer-motion";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LEVELS, LevelContext, levelFor, LidSlot, type Level } from "@/lib/level";
-import { band, boing, chime, LidProvider, tick, useLid } from "@/lib/lid";
+import { band, boing, chime, LidProvider, tick, useLid, type HelperState } from "@/lib/lid";
 import { library } from "@/lib/library";
 import { Dots } from "@/components/blocks";
 
@@ -51,7 +51,8 @@ const clean = (t: string) => t.replace(/^\s*```[\w-]*\s*\n?/, "").replace(/\n?``
 type Phase = "home" | "answer";
 
 function App() {
-  const { angle, raw, status, onNod, nudge, nod } = useLid();
+  const { angle, raw, status, onNod, nudge, nod, helper, findHelper, stopHelper } = useLid();
+  const [setup, setSetup] = useState(false);
   const standIn = status === "online" || status === "no-sensor";
   const [phase, setPhase] = useState<Phase>("home");
   const [request, setRequest] = useState("");
@@ -156,17 +157,23 @@ function App() {
 
   const wild = phase === "answer" && level === "unhinged";
   const statusText =
-    status === "live" ? "Live hinge" : status === "keyboard" ? "Keyboard: ↑ ↓ Enter" : status === "no-sensor" ? "No sensor: ↑ ↓ Enter" : status === "online" ? "Online demo" : "Finding the hinge…";
+    status === "live" ? (helper === "on" ? "Your MacBook" : "Live hinge") : status === "keyboard" ? "Keyboard: ↑ ↓ Enter" : status === "no-sensor" ? "No sensor: ↑ ↓ Enter" : status === "online" ? "Online demo" : "Finding the hinge…";
   const levelInfo = LEVELS.find((l) => l.id === level)!;
 
   const lidTile = (
     <div className="bento bento-dark rise flex h-full flex-col justify-between gap-3 p-5" style={{ animationDelay: "60ms" }}>
       <div className="flex items-center justify-between">
         <span className="kicker flex items-center gap-1.5"><Icon name="laptop_mac" className="!text-[15px]" /> Your lid</span>
-        <span className={`flex items-center gap-1.5 text-[11px] font-semibold ${status === "live" ? "text-[#30d158]" : "text-muted"}`}>
-          <span className={`size-1.5 rounded-full ${status === "live" ? "bg-[#30d158]" : "bg-muted"}`} />
-          {statusText}
-        </span>
+        {status === "online" ? (
+          <button onClick={() => setSetup(true)} className="flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-white/20">
+            Use your real lid <Icon name="arrow_forward" className="!text-[14px]" />
+          </button>
+        ) : (
+          <span className={`flex items-center gap-1.5 text-[11px] font-semibold ${status === "live" ? "text-[#30d158]" : "text-muted"}`}>
+            <span className={`size-1.5 rounded-full ${status === "live" ? "bg-[#30d158]" : "bg-muted"}`} />
+            {statusText}
+          </span>
+        )}
       </div>
       <Hinge angle={raw} level={phase === "answer" ? level : null} />
       <div className="flex items-end justify-between">
@@ -186,10 +193,17 @@ function App() {
           <span className="text-[17px] font-bold tracking-tight">clamshell</span>
         </button>
         <div className="flex-1" />
-        {status === "online" ? (
-          <a className="hidden rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-muted shadow-sm sm:block" href="https://github.com/ShaheerSaud2004/clamshell" target="_blank" rel="noreferrer">
-            Online demo · the real one reads a MacBook&apos;s lid <Icon name="open_in_new" className="!text-[14px]" />
-          </a>
+        {status === "online" || helper !== "off" ? (
+          <button
+            onClick={() => setSetup(true)}
+            className={`hidden items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-semibold shadow-sm sm:flex ${helper === "on" ? "bg-white text-[#248a3d]" : "bg-blue text-white hover:brightness-110"}`}
+          >
+            {helper === "on" ? (
+              <><span className="size-2 rounded-full bg-[#30d158]" /> Your lid is connected</>
+            ) : (
+              <><Icon name="laptop_mac" className="!text-[18px]" /> Use your MacBook&apos;s lid</>
+            )}
+          </button>
         ) : null}
         <button onClick={() => setAbout(true)} className="flex items-center gap-1 rounded-full bg-white px-3.5 py-1.5 text-sm font-semibold shadow-sm hover:bg-[#f0f0f3]">
           <Icon name="info" className="!text-[18px]" /> About
@@ -293,6 +307,9 @@ function App() {
       </main>
 
       <AnimatePresence>{about ? <About onClose={() => setAbout(false)} /> : null}</AnimatePresence>
+      <AnimatePresence>
+        {setup ? <LidSetup helper={helper} angle={raw} onFind={findHelper} onStop={stopHelper} onClose={() => setSetup(false)} /> : null}
+      </AnimatePresence>
 
       {standIn ? (
         <div className="fixed inset-x-0 bottom-4 z-40 flex justify-center px-4">
@@ -310,6 +327,104 @@ function App() {
         </div>
       ) : null}
     </div>
+  );
+}
+
+const COMMAND = "curl -fsSL https://web-production-a01fb379.up.railway.app/lid.sh | sh";
+
+function LidSetup({ helper, angle, onFind, onStop, onClose }: { helper: HelperState; angle: number | null; onFind: () => void; onStop: () => void; onClose: () => void }) {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => onFind(), [onFind]);
+  // Once the lid comes through, let it sink in, then get out of the way.
+  useEffect(() => {
+    if (helper !== "on") return;
+    const t = setTimeout(onClose, 2200);
+    return () => clearTimeout(t);
+  }, [helper, onClose]);
+  const copy = () => {
+    void navigator.clipboard.writeText(COMMAND);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1800);
+  };
+  const steps = [
+    { icon: "terminal", title: "Open Terminal", body: "Press ⌘ Space, type Terminal, press Return." },
+    { icon: "content_paste", title: "Paste this and press Return", body: null },
+    { icon: "laptop_mac", title: "Move your screen", body: "This page finds your lid by itself. Chrome may ask to let the site use devices on your network: click Allow." },
+  ];
+  return (
+    <motion.div
+      className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-[rgb(245_245_247/0.85)] p-4 backdrop-blur-xl"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      onClick={onClose}
+    >
+      <motion.div
+        className="bento w-full max-w-xl p-7 sm:p-8"
+        initial={{ y: 24, scale: 0.98 }}
+        animate={{ y: 0, scale: 1 }}
+        exit={{ y: 16, scale: 0.98 }}
+        transition={{ type: "spring", stiffness: 300, damping: 30 }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between">
+          <span className="kicker flex items-center gap-1.5">
+            <Icon name="laptop_mac" className="!text-[15px]" /> Use your real lid
+          </span>
+          <button onClick={onClose} className="grid size-9 place-items-center rounded-full bg-[#f0f0f3] hover:bg-[#e5e5ea]" aria-label="Close">
+            <Icon name="close" className="!text-[20px]" />
+          </button>
+        </div>
+        <h2 className="big mt-4 text-3xl">Let this page feel your MacBook&apos;s hinge.</h2>
+        <p className="mt-2 text-[15px] leading-relaxed text-muted">
+          A website can&apos;t read the lid sensor by itself, so a small helper runs on your Mac and passes the angle to this page. Only this site can read it, and
+          it stops when you close Terminal.
+        </p>
+
+        <ol className="mt-6 grid gap-4">
+          {steps.map((st, i) => (
+            <li key={st.title} className="flex gap-4">
+              <span className="grid size-9 shrink-0 place-items-center rounded-full bg-ink text-sm font-bold text-white">{i + 1}</span>
+              <div className="min-w-0 flex-1">
+                <p className="font-bold">{st.title}</p>
+                {st.body ? (
+                  <p className="text-sm text-muted">{st.body}</p>
+                ) : (
+                  <button onClick={copy} className="mt-2 flex w-full items-center gap-3 rounded-2xl bg-ink px-4 py-3 text-left font-mono text-[13px] text-white hover:bg-black">
+                    <span className="min-w-0 flex-1 break-all">{COMMAND}</span>
+                    <span className="flex shrink-0 items-center gap-1 font-sans text-xs font-semibold text-white/70">
+                      <Icon name={copied ? "check" : "content_copy"} className="!text-[16px]" /> {copied ? "Copied" : "Copy"}
+                    </span>
+                  </button>
+                )}
+              </div>
+            </li>
+          ))}
+        </ol>
+
+        <div className={`mt-6 flex items-center gap-3 rounded-2xl p-4 ${helper === "on" ? "bg-[#e8f8ec] text-[#1d6b33]" : "bg-[#f5f5f7] text-muted"}`}>
+          {helper === "on" ? (
+            <>
+              <Icon name="check_circle" fill className="!text-[22px]" />
+              <span className="flex-1 font-semibold">Connected. Your lid is at {angle}°.</span>
+              <button onClick={onStop} className="text-xs font-semibold underline">Disconnect</button>
+            </>
+          ) : (
+            <>
+              <span className="size-2.5 animate-pulse rounded-full bg-blue" />
+              <span className="flex-1 text-sm font-semibold">Waiting for your lid…</span>
+            </>
+          )}
+        </div>
+        <p className="mt-4 text-xs text-muted">
+          Needs a recent MacBook Pro or Air, Apple&apos;s command line tools (the command tells you if they&apos;re missing), and Chrome, Arc, Edge or Brave.{" "}
+          <a className="underline" href="https://github.com/ShaheerSaud2004/clamshell/blob/main/public/lid/helper.swift" target="_blank" rel="noreferrer">
+            Read the helper&apos;s code
+          </a>
+          .
+        </p>
+      </motion.div>
+    </motion.div>
   );
 }
 
