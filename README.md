@@ -30,6 +30,10 @@ The same answer ("Plan a week in Tokyo") at three lid angles:
 | --- | --- | --- |
 | ![Full](docs/full.jpg) | ![TL;DR](docs/tldr.jpg) | ![Unhinged](docs/unhinged.jpg) |
 
+The **About** button explains it all in the app:
+
+![About screen](docs/about.jpg)
+
 ## How it works
 
 ```
